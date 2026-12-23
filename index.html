@@ -25,7 +25,7 @@ h1,h2,p{margin:0}
 h1{font:400 clamp(60px,10vw,128px)/.86 var(--say);color:var(--cream);paint-order:stroke;-webkit-text-stroke:14px var(--ink);filter:drop-shadow(0 7px 0 var(--ink))}
 h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
 .big{font:400 32px/1 var(--say);color:var(--cream);background:var(--coral);padding:18px 46px 20px;border-radius:26px;border:5px solid var(--ink);box-shadow:0 8px 0 var(--ink)}
-.big.two{background:#7c4be0}.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}.big:disabled{opacity:.75}
+.big.two{background:#7c4be0}.big.three{background:#1f9fb8}.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}.big:disabled{opacity:.75}
 .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .pill{background:var(--cream);border:4px solid var(--ink);border-radius:20px;padding:6px 16px 8px;box-shadow:0 5px 0 rgba(74,31,61,.5);font:400 26px/1.15 var(--say);white-space:nowrap;display:flex;align-items:center;gap:8px}
 .pill img{width:32px;height:32px}
@@ -43,6 +43,8 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
 .top{display:flex;justify-content:space-between;align-items:center;width:100%;gap:10px}
 .sq{width:56px;height:56px;border-radius:18px;background:var(--cream);border:4px solid var(--ink);box-shadow:0 5px 0 rgba(74,31,61,.5);display:grid;place-items:center;padding:0;flex:none}
 .sq svg{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
+#lands{grid-template-columns:repeat(auto-fit,minmax(min(200px,42%),1fr))}#lands .pick{padding:8px 8px 10px}#lands .pick img{max-width:none;aspect-ratio:4/3;border-radius:18px;object-fit:cover}
+#travel{position:absolute;inset:0;display:grid;place-items:center;font:400 clamp(40px,8vw,84px)/1 var(--say);color:var(--cream);paint-order:stroke;-webkit-text-stroke:12px var(--ink);text-align:center}
 #hud{position:absolute;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none;gap:10px}
 #hud>div{display:flex;gap:10px;flex-wrap:wrap}#hud>div:last-child{justify-content:flex-end;flex-wrap:nowrap}#hud button{pointer-events:auto}
 #clock{font-size:34px;padding:6px 22px 8px}#clock.hurry{background:var(--coral);color:var(--cream)}
@@ -91,10 +93,12 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
   <button class="pill" id="me" aria-label="Change player"><img alt=""><span></span></button>
   <h1>Wriggle<br>Grove</h1>
   <div class="row"><div class="pill" id="day"></div><div class="pill"><img class="coin" alt="Coins"><span id="bank">0</span></div></div>
-  <div class="row"><button class="big" id="play" disabled>Loading</button><button class="big two" id="shop" disabled>Snakes</button></div>
+  <div class="row"><button class="big" id="play" disabled>Loading</button><button class="big two" id="shop" disabled>Snakes</button><button class="big three" id="trip" disabled>Worlds</button></div>
 </main>
 <div class="screen" id="who" hidden><div class="card"><h2>Who is playing?</h2><div class="grid" id="players"></div></div></div>
 <div class="screen" id="store" hidden><div class="card"><div class="top"><div class="pill"><img class="coin" alt="Coins"><span id="till">0</span></div><h2>Snakes</h2><button class="sq" id="shut" aria-label="Close"><svg viewBox="0 0 28 28"><path d="M7 7l14 14M21 7 7 21"/></svg></button></div><div class="grid" id="skins"></div></div></div>
+<div class="screen" id="atlas" hidden><div class="card"><div class="top"><span class="sq" style="visibility:hidden"></span><h2>Worlds</h2><button class="sq" id="shut2" aria-label="Close"><svg viewBox="0 0 28 28"><path d="M7 7l14 14M21 7 7 21"/></svg></button></div><div class="grid" id="lands"></div></div></div>
+<div id="travel" hidden></div>
 <div class="screen" id="rest" hidden><div class="card small"><h2>Pause</h2><button class="big" id="go">Keep playing</button><button class="big two" id="home">Go home</button></div></div>
 <div class="screen" id="won" hidden><div class="card small"><h2>You did it!</h2><img alt="Grumblebug, the beetle"><p id="sum"></p><div class="row"><div class="pill">+<span id="prize"></span><img class="coin" alt="coins"></div></div><button class="big" id="next">Next day</button><button class="big two" id="home2">Go home</button></div></div>
 <script type="module">
@@ -109,6 +113,37 @@ const between = (a, b) => a + rnd() * (b - a);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+
+/* ---------- worlds: each has its own ground, sky, sea and scenery; one is built at a time so the game stays light ---------- */
+const worlds = {
+  grove: {name: 'Grove', seed: 11, shore: '#f9e2a6', rim: '#e9cd86', edge: '#63b93f', land: '#79cc48', patches: ['#86d651', '#6fc443'], path: ['#5fb23c', '#efd08a', '#f8e0a4'], pebbles: ['#e6c379', '#fff0c4'], bank: '#f4dc9c', shade: '28,84,40', blades: .75, pool: ['#2aa9d6', '#6fe0e6'], rug: ['#fff6e6', 'rgba(247,84,96,.5)', '#ef4c5c'], moods: [
+    {sky: '#8fdcf0', fog: '#a5e4f2', sun: '#fff0cf', power: 2.7, hemi: 1.25, land: '#dce3cf', leaf: '#ffffff', deep: '#1fa9cf', shallow: '#5fe0dc'},
+    {sky: '#ffc9dc', fog: '#ffd9e4', sun: '#ffe6dc', power: 2.6, hemi: 1.3, land: '#e2ecd2', leaf: '#ffd6e6', deep: '#5a8fd8', shallow: '#a6d8f4'},
+    {sky: '#ffc27a', fog: '#ffd59a', sun: '#ffc27a', power: 2.9, hemi: 1.05, land: '#f7d79a', leaf: '#ffc488', deep: '#2a8fa8', shallow: '#7fd6c0'},
+    {sky: '#2d3f8a', fog: '#4058a4', sun: '#b9ccff', power: 1.9, hemi: 1.0, land: '#9db4d8', leaf: '#a9b8ec', deep: '#1c3a86', shallow: '#4f8fd0'}]},
+  snow: {name: 'Snow', seed: 29, shore: '#c9e2f2', rim: '#b4d6ec', edge: '#d3e7f5', land: '#e6f2fa', patches: ['#f3f9fd', '#d8e9f5'], path: ['#c4ddee', '#9fcfe8', '#b7def0'], pebbles: ['#8fc3e0', '#e4f5fc'], bank: '#f6fbff', shade: '60,100,160', blades: .16, pool: ['#3f9fd0', '#a6e4f4'], rug: ['#fff6f0', 'rgba(38,110,200,.5)', '#2f6fc4'], moods: [
+    {sky: '#a9dcf5', fog: '#c6e8f7', sun: '#fff2dc', power: 2.2, hemi: 1.05, land: '#d6dde6', leaf: '#ffffff', deep: '#2f86b8', shallow: '#9adcec'},
+    {sky: '#ffc4cf', fog: '#ffd8dc', sun: '#ffd9c8', power: 2.2, hemi: 1.05, land: '#e4d6de', leaf: '#ffeef4', deep: '#5a7fc0', shallow: '#c0d0f0'},
+    {sky: '#f4b98a', fog: '#f8cfa8', sun: '#ffc490', power: 2.3, hemi: .95, land: '#e8d2bc', leaf: '#ffe2c4', deep: '#3a7f9f', shallow: '#a8d8d4'},
+    {sky: '#26407f', fog: '#3a5a9c', sun: '#bcd4ff', power: 1.8, hemi: .9, land: '#9cb4dc', leaf: '#b4c8f4', deep: '#1c3f7c', shallow: '#5f9fd8'}]},
+  beach: {name: 'Beach', seed: 47, shore: '#ffe9b4', rim: '#f0cf8a', edge: '#f2d592', land: '#f7dfa2', patches: ['#fbe8b6', '#f0d28e'], path: ['#e9c582', '#d9aa6a', '#e6bd80'], pebbles: ['#cf9f62', '#fae0b0'], bank: '#e3bb78', shade: '150,95,40', blades: .2, pool: ['#1fb0c8', '#7feadc'], rug: ['#fffaf0', 'rgba(20,160,190,.5)', '#1592ae'], moods: [
+    {sky: '#6fd0f4', fog: '#a4e4f6', sun: '#fff2d0', power: 2.4, hemi: 1.05, land: '#dcd8cc', leaf: '#ffffff', deep: '#0f9fd0', shallow: '#5feadc'},
+    {sky: '#ffb9a4', fog: '#ffd2bc', sun: '#ffd8c0', power: 2.4, hemi: 1.05, land: '#e6d0c4', leaf: '#ffe4d4', deep: '#3f7fc8', shallow: '#9ad8ec'},
+    {sky: '#ff9f6a', fog: '#ffc08a', sun: '#ffcc98', power: 2.4, hemi: 1, land: '#e6d2ba', leaf: '#ffcc98', deep: '#a8567f', shallow: '#ffb48a'},
+    {sky: '#1f3a80', fog: '#35549c', sun: '#b9d0ff', power: 1.9, hemi: .95, land: '#a4b0d0', leaf: '#a9c0ec', deep: '#143a80', shallow: '#3f9fd0'}]},
+  sweets: {name: 'Sweets', seed: 83, shore: '#fff0d8', rim: '#f4c9a0', edge: '#8fdcc4', land: '#a6e8d0', patches: ['#b8f0dc', '#97e0c8'], path: ['#7a4630', '#a8694a', '#bd7d58'], pebbles: ['#7a4630', '#f6dcc0'], bank: '#fff0dc', shade: '40,110,120', blades: .12, pool: ['#5a2c1a', '#9a5a38'], rug: ['#fff6fa', 'rgba(150,90,220,.45)', '#8f56d0'], moods: [
+    {sky: '#ffc6e0', fog: '#ffdcea', sun: '#fff0dc', power: 2.4, hemi: 1.1, land: '#dcdcd4', leaf: '#ffffff', deep: '#ff7fb0', shallow: '#ffc4dc'},
+    {sky: '#b9d8ff', fog: '#d4e6ff', sun: '#fff0e0', power: 2.4, hemi: 1.1, land: '#d8dcdc', leaf: '#ffffff', deep: '#9f7fe8', shallow: '#d8c4ff'},
+    {sky: '#ffd49a', fog: '#ffe2b8', sun: '#ffd0a0', power: 2.5, hemi: 1.0, land: '#ecd8b8', leaf: '#ffe8d0', deep: '#ff8f6a', shallow: '#ffd0a4'},
+    {sky: '#4a2f80', fog: '#6a4aa0', sun: '#d4c4ff', power: 1.9, hemi: 1.0, land: '#a8a4dc', leaf: '#c8b8f4', deep: '#5a2f8f', shallow: '#a86fc8'}]},
+  space: {name: 'Space', seed: 61, shore: '#6a5aa8', rim: '#5a4a98', edge: '#7c6cc0', land: '#9080d4', patches: ['#9c8ce0', '#8474c8'], path: ['#5f4fa4', '#4fb8d4', '#74dcec'], pebbles: ['#4aa8c8', '#d8ffff'], bank: '#6a5ab0', shade: '30,16,90', blades: .22, pool: ['#1fc48f', '#a4ffc0'], rug: ['#3b3aa0', 'rgba(110,214,255,.4)', '#ffcf4a'], moods: [
+    {sky: '#2a1a5e', fog: '#33206c', sun: '#fff0e0', power: 2.4, hemi: 1.1, land: '#d8d4e4', leaf: '#ffffff', deep: '#1a0f44', shallow: '#4a2a8c'},
+    {sky: '#12285a', fog: '#183268', sun: '#e0f0ff', power: 2.4, hemi: 1.1, land: '#c4d4ec', leaf: '#e4f4ff', deep: '#0c1c44', shallow: '#1f5490'},
+    {sky: '#4a1650', fog: '#581e5c', sun: '#ffe0d8', power: 2.4, hemi: 1.1, land: '#ecc8dc', leaf: '#ffe4f0', deep: '#320c3c', shallow: '#8c2f7c'},
+    {sky: '#0c3440', fog: '#12404c', sun: '#e4ffe8', power: 2.3, hemi: 1.1, land: '#bce0d8', leaf: '#dcfff0', deep: '#08262f', shallow: '#1f7474'}]},
+};
+let picked = 'grove'; try { const w = JSON.parse(localStorage.getItem('grove-save') || '{}').world; if (Object.hasOwn(worlds, w)) picked = w; } catch {}
+const world = picked, W0 = worlds[world]; seed = W0.seed; document.body.style.background = W0.moods[0].sky;
 
 /* ---------- renderer, light, sky ---------- */
 const renderer = new THREE.WebGLRenderer({canvas: $('c'), antialias: true, alpha: true, powerPreference: 'high-performance'});
@@ -189,7 +224,7 @@ const leafy = dull({vertexColors: true}); // foliage has its own material so eac
 const dummy = new THREE.Object3D();
 // scenery models from Kenney's Nature Kit and Food Kit (CC0), stored in props.json; the grove still works without them
 const kit = {};
-try { for (const m of await (await fetch('props.json')).json()) {
+for (const file of world === 'grove' ? ['props.json'] : ['props.json', 'props-worlds.json']) try { for (const m of await (await fetch(file)).json()) {
   const g = new THREE.BufferGeometry(), cols = m.palette.map(c => new THREE.Color(c));
   g.setAttribute('position', new THREE.Float32BufferAttribute(m.points.map(v => v / 2000), 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(m.normals.map(v => v / 100), 3));
@@ -241,30 +276,34 @@ const disc = (x, z, r, fill) => { g2.fillStyle = fill; g2.beginPath(); g2.arc(px
 const blob = (x, z, r, fill, k = 7) => { g2.fillStyle = fill; g2.beginPath();
   for (let i = 0; i <= 60; i++) { const q = i / 60 * 2 * PI, d = r * (1 + .13 * sin(q * 3 + k) + .08 * sin(q * 5 + k * 2)); g2.lineTo(px(x + cos(q) * d), px(z + sin(q) * d)); } g2.fill(); };
 const shade = (x, z, r, a = .34) => { const X = px(x), Z = px(z), g = g2.createRadialGradient(X, Z, r * sc * .45, X, Z, r * sc);
-  g.addColorStop(0, `rgba(28,84,40,${a})`); g.addColorStop(1, 'rgba(28,84,40,0)'); g2.fillStyle = g; g2.fillRect(X - r * sc, Z - r * sc, r * sc * 2, r * sc * 2); };
-g2.fillStyle = '#f9e2a6'; g2.fillRect(0, 0, 2048, 2048);
-blob(0, 0, R + 5.2, '#e9cd86', 2); blob(0, 0, R + 4.8, '#63b93f', 2); blob(0, 0, R + 1.2, '#79cc48', 5);
-for (let i = 0; i < 70; i++) { const q = rnd() * 7, d = sqrt(rnd()) * (R - 3); blob(cos(q) * d, sin(q) * d, between(1.5, 5), i % 2 ? '#86d651' : '#6fc443', rnd() * 9); }
+  g.addColorStop(0, `rgba(${W0.shade},${a})`); g.addColorStop(1, `rgba(${W0.shade},0)`); g2.fillStyle = g; g2.fillRect(X - r * sc, Z - r * sc, r * sc * 2, r * sc * 2); };
+g2.fillStyle = W0.shore; g2.fillRect(0, 0, 2048, 2048);
+blob(0, 0, R + 5.2, W0.rim, 2); blob(0, 0, R + 4.8, W0.edge, 2); blob(0, 0, R + 1.2, W0.land, 5);
+for (let i = 0; i < 70; i++) { const q = rnd() * 7, d = sqrt(rnd()) * (R - 3); blob(cos(q) * d, sin(q) * d, between(1.5, 5), W0.patches[i % 2 ? 0 : 1], rnd() * 9); }
 g2.lineCap = g2.lineJoin = 'round'; // winding garden path
-for (const [w, col] of [[4.6, '#5fb23c'], [4, '#efd08a'], [3.1, '#f8e0a4']]) { g2.strokeStyle = col; g2.lineWidth = w * sc; g2.beginPath();
+for (const [w, col] of [[4.6, W0.path[0]], [4, W0.path[1]], [3.1, W0.path[2]]]) { g2.strokeStyle = col; g2.lineWidth = w * sc; g2.beginPath();
   for (let i = 0; i <= 200; i++) { const q = i / 200 * 2 * PI, d = 20 + 3.5 * sin(q * 3 + 1); g2.lineTo(px(cos(q) * d), px(sin(q) * d)); } g2.stroke(); }
-for (let i = 0; i < 90; i++) { const q = i / 90 * 2 * PI, d = 20 + 3.5 * sin(q * 3 + 1) + between(-1, 1); disc(cos(q) * d, sin(q) * d, between(.14, .4), i % 3 ? '#e6c379' : '#fff0c4'); }
-blob(pond.x, pond.z, pond.r + 1.1, '#f4dc9c', 3);
+for (let i = 0; i < 90; i++) { const q = i / 90 * 2 * PI, d = 20 + 3.5 * sin(q * 3 + 1) + between(-1, 1); disc(cos(q) * d, sin(q) * d, between(.14, .4), W0.pebbles[i % 3 ? 0 : 1]); }
+blob(pond.x, pond.z, pond.r + 1.1, W0.bank, 3);
+if (world === 'space') for (let i = 0; i < 46; i++) { const q = rnd() * 7, d = sqrt(rnd()) * (R + 2), x = cos(q) * d, z = sin(q) * d, k = between(.4, 1.7); if (abs(d - 20 - 3.5 * sin(q * 3 + 1)) < 2.4 + k) continue; disc(x, z, k * 1.18, '#a698ea'); disc(x + k * .06, z + k * .08, k, '#7060b4'); disc(x + k * .16, z + k * .2, k * .8, '#7c6cc2'); } // craters
+if (world === 'sweets') for (let i = 0; i < 900; i++) { const q = rnd() * 7, d = sqrt(rnd()) * (R + 3), a = rnd() * 3, x = px(cos(q) * d), z = px(sin(q) * d); g2.strokeStyle = ['#ff6fa8', '#ffd23f', '#ffffff', '#6fb8ff', '#b07aff'][i % 5]; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(x, z); g2.lineTo(x + cos(a) * 8, z + sin(a) * 8); g2.stroke(); } // sprinkles
+if (world === 'beach') for (let i = 0; i < 260; i++) { const q = rnd() * 7, d = sqrt(rnd()) * (R + 3); disc(cos(q) * d, sin(q) * d, between(.05, .13), ['#ffffff', '#ffb8a0', '#d8a868'][i % 3]); }
 shade(0, 0, 9.5, .3); shade(basket.x, basket.z, 3);
 shrooms.forEach(o => shade(o.x, o.z, 2)); rocks.forEach(o => shade(o.x, o.z, 2.5)); bushes.forEach(o => shade(o.x, o.z, 3.1)); logs.forEach(o => shade(o.x, o.z, 3));
 trees.forEach(o => shade(o.x, o.z, 4.2)); shade(cake.x, cake.z, 2.1); if (camp) shade(camp.x, camp.z, 5.4); [...stumps, ...stacks, ...clumps, ...spires].forEach(o => shade(o.x, o.z, 2.4));
-if (patch) { blob(patch.x, patch.z, 4, '#8a5a3a', 4); for (let i = -1; i < 2; i++) { g2.fillStyle = '#74472c'; g2.fillRect(px(patch.x - 2.4), px(patch.z + i * 1.5 - .12), 4.8 * sc, .3 * sc); } } hedge.forEach(o => shade(o.x, o.z, 2.4, .3));
+if (patch && world !== 'grove') blob(patch.x, patch.z, 4.2, W0.path[2], 4); else if (patch) { blob(patch.x, patch.z, 4, '#8a5a3a', 4); for (let i = -1; i < 2; i++) { g2.fillStyle = '#74472c'; g2.fillRect(px(patch.x - 2.4), px(patch.z + i * 1.5 - .12), 4.8 * sc, .3 * sc); } } hedge.forEach(o => shade(o.x, o.z, 2.4, .3));
 const groundTex = new THREE.CanvasTexture(gc); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = 8;
 const [bc, b2] = canvas(512, 512); b2.fillStyle = '#808080'; b2.fillRect(0, 0, 512, 512); b2.lineCap = 'round';
 for (let i = 0; i < 1500; i++) { const x = rnd() * 512, y = rnd() * 512, l = between(5, 13), t = between(-4, 4); b2.strokeStyle = rnd() < .5 ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.17)'; b2.lineWidth = between(1.500, 3.500);
   for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { if (x + ox < -20 || x + ox > 532 || y + oy < -20 || y + oy > 532) continue; b2.beginPath(); b2.moveTo(x + ox, y + oy); b2.quadraticCurveTo(x + ox, y + oy - l * .6, x + ox + t, y + oy - l); b2.stroke(); } }
 const blades = new THREE.CanvasTexture(bc); blades.wrapS = blades.wrapT = THREE.RepeatWrapping; blades.anisotropy = 4;
-const land = lathe([[0, 0], [12, 0], [24, 0], [R + 3.4, 0], [R + 4.6, -.12], [R + 5.2, -.6], [R + 5.7, -.95], [R + 8, -1.25], [R + 12, -2.4]].reverse(), 96);
+const land = lathe([[0, 0], [12, 0], [24, 0], [R + 3.4, 0], [R + 4.6, -.12], [R + 5.2, -.6], [R + 5.7, -.95], ...(world === 'space' ? [] : [[R + 8, -1.25], [R + 12, -2.4]])].reverse(), 96);
 { const p = land.attributes.position, u = land.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) + W) / (2 * W), 1 - (p.getZ(i) + W) / (2 * W)); }
 const landMat = dull({map: groundTex, color: '#dce3cf', side: THREE.DoubleSide}, s => { s.uniforms.blades = {value: blades};
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D blades;')
-    .replace('#include <map_fragment>', '#include <map_fragment>\nfloat bl = texture2D(blades, vMapUv * 15.).r - .5; diffuseColor.rgb *= 1. + bl * .75;'); });
+    .replace('#include <map_fragment>', '#include <map_fragment>\nfloat bl = texture2D(blades, vMapUv * 15.).r - .5; diffuseColor.rgb *= 1. + bl * ' + W0.blades.toFixed(2) + ';'); });
 const ground = new THREE.Mesh(land, landMat); ground.receiveShadow = true; scene.add(ground);
+if (world === 'space') { const under = new THREE.Mesh(lathe([[R + 5.7, -.95], [R + 6.6, -2.4], [R + 5, -6], [R - 6, -14], [R - 22, -19]].reverse(), 64), new THREE.MeshLambertMaterial({color: '#5a4a98', side: THREE.DoubleSide})); under.renderOrder = 1; scene.add(under); } // the rock the island floats on, drawn last because the ground hides most of it
 
 /* ---------- lagoon ---------- */
 const clock = {value: 0};
@@ -283,38 +322,30 @@ const water = (r0, deep, shallow, edge) => new THREE.ShaderMaterial({
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
   }`});
-const sea = new THREE.Mesh(new THREE.CircleGeometry(230, 64).rotateX(-PI / 2), water(R + 8.6, '#1fa9cf', '#5fe0dc')); sea.position.y = -1.32; scene.add(sea);
-const pondM = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 48).rotateX(-PI / 2), water(pond.r, '#2aa9d6', '#6fe0e6', true)); pondM.position.set(pond.x, .05, pond.z); scene.add(pondM);
+const stars = () => new THREE.ShaderMaterial({ // the island floats over a slow, starry cloud instead of a sea
+  uniforms: {t: clock, deep: {value: new THREE.Color()}, shallow: {value: new THREE.Color()}, sky: {value: scene.fog.color}},
+  vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+  fragmentShader: `varying vec3 w;uniform float t;uniform vec3 deep,shallow,sky;
+  void main(){vec2 p=w.xz*.035;float n=sin(p.x*1.7+sin(p.y*1.3+t*.05)*1.8)*sin(p.y*1.9+sin(p.x*1.1-t*.04)*1.6);
+   vec3 c=mix(deep,shallow,smoothstep(-.5,1.,n));vec2 g=w.xz*.42,i=floor(g),h=fract(sin(vec2(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3))))*43758.5);
+   float s=.05+.13*h.x*h.y;c+=step(.72,h.x)*smoothstep(s,s*.4,length(fract(g)-.25-.5*h))*(.6+.4*sin(t*2.+h.y*40.));
+   gl_FragColor=vec4(mix(c,sky,smoothstep(70.,175.,length(w-cameraPosition))),1.);
+   #include <colorspace_fragment>
+  }`});
+const sea = new THREE.Mesh(new THREE.CircleGeometry(230, 64).rotateX(-PI / 2), world === 'space' ? stars() : water(R + 8.6, '#1fa9cf', '#5fe0dc')); sea.position.y = world === 'space' ? -30 : -1.32; scene.add(sea);
+const pondM = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 48).rotateX(-PI / 2), water(pond.r, ...W0.pool, true)); pondM.position.set(pond.x, .05, pond.z); scene.add(pondM);
 
 /* ---------- scenery ---------- */
-const leafTree = (dark, light, dot) => model([
-  [cyl(.3, .52, 2.6), '#8a4f35', '#b8764a', [0, 1.3, 0]],
-  [cyl(.13, .2, 1.4), '#9a5b3c', '#b8764a', [.55, 2.4, 0], 1, [0, 0, -.8]],
+const leafTree = (dark, light, dot, bark = ['#8a4f35', '#b8764a', '#9a5b3c']) => model([
+  [cyl(.3, .52, 2.6), bark[0], bark[1], [0, 1.3, 0]],
+  [cyl(.13, .2, 1.4), bark[2], bark[1], [.55, 2.4, 0], 1, [0, 0, -.8]],
   [puff(1), dark, light, [0, 3.7, 0], [1.75, 1.5, 1.7]], [puff(2), dark, light, [1.25, 3.1, .3], 1.12], [puff(3), dark, light, [-1.2, 3.2, .35], 1.15],
   [puff(4), dark, light, [.1, 3.1, 1.15], 1.08], [puff(5), dark, light, [.15, 4.85, -.1], 1.1], [puff(6), dark, light, [-.2, 3.1, -1.2], 1.05],
   ...[[1.1, 3.5, 1.35], [-.6, 3.6, 1.85], [-1.9, 3.7, 1.1], [.45, 4.6, 1.2], [2.1, 3.4, .8], [-1, 4.8, .8], [.2, 2.7, 2.1], [1.5, 4.5, .2]].map(p => [sphere(8, 6), dot, dot, p, .24])]);
-trees.forEach((o, i) => o.kind = [0, 3, 1, 4, 2, 5][i % 6]);
-const size = (l, k) => l.map(o => ({...o, s: (o.s || 1) * k}));
-kitted('tree_oak', size(trees.filter(o => o.kind === 3), 6.4), leafy); kitted('tree_detailed', size(trees.filter(o => o.kind === 4), 6), leafy); kitted('tree_pineRoundC', size(trees.filter(o => o.kind === 5), 7), leafy);
-scatter(leafTree('#2f9a45', '#8ade4e', '#ff4b45'), leafy, trees.filter(o => o.kind === 0));
-scatter(leafTree('#e2608f', '#ffc0d4', '#fff4f0'), leafy, trees.filter(o => o.kind === 1));
-scatter(leafTree('#4faa3a', '#c9e84f', '#ff9d2e'), leafy, trees.filter(o => o.kind === 2));
-const bushParts = [[puff(7, .08), '#2f9148', '#7fd64f', [0, .75, 0], [1.3, 1.1, 1.2]], [puff(8, .08), '#2f9148', '#7fd64f', [1, .5, .25], .8], [puff(9, .08), '#2f9148', '#7fd64f', [-1, .5, .2], .85]];
-const bloom = (x, y, z, c) => [0, 1, 2, 3, 4].map(i => [sphere(8, 6), c, c, [x + cos(i * 1.257) * .15, y, z + sin(i * 1.257) * .15], [.13, .07, .13]]).concat([[sphere(8, 6), '#ffd23f', '#ffd23f', [x, y + .05, z], .09]]);
-scatter(model([...bushParts, ...bloom(.2, 1.86, .2, '#fff'), ...bloom(-.95, 1.36, .4, '#fff'), ...bloom(1.05, 1.32, .4, '#fff'), ...bloom(-.3, 1.65, .75, '#fff')]), leafy, bushes);
-scatter(model(bushParts), leafy, hedge.map((o, i) => ({...o, tint: i % 3 ? '#ffffff' : '#e4ffb0'})));
-const cap = c => model([
-  [lathe([[0, 0], [.42, 0], [.33, .35], [.27, .8], [.3, 1.15], [0, 1.2]]), '#f1dcb8', '#fff8e6'],
-  [lathe([[.25, 1.02], [1, .95], [1.12, 1.08], [1.02, 1.42], [.7, 1.75], [.3, 1.9], [0, 1.93]]), c, c],
-  ...[[0, 1.9, 0, .27], [.72, 1.62, .25, .2], [-.6, 1.66, .4, .22], [.05, 1.6, .8, .2], [-.3, 1.7, -.65, .21], [.55, 1.65, -.55, .19]].map(p => [sphere(12, 8), '#fff6e4', '#fff6e4', p.slice(0, 3), [p[3], p[3] * .5, p[3]]]),
-  [sphere(12, 8), '#fff8e6', '#fff8e6', [.75, .16, .4], [.15, .2, .15]], [sphere(14, 8), c, c, [.75, .36, .4], [.34, .22, .34]]]);
-scatter(cap('#f0524a'), glossy, shrooms.filter((o, i) => i % 2)); scatter(cap('#9b5de0'), glossy, shrooms.filter((o, i) => !(i % 2)));
-scatter(model([[puff(12, .07), '#8c93a8', '#d7dce6', [0, .5, 0], [1.25, .85, 1.05]], [puff(14, .07), '#8c93a8', '#cfd5e0', [1, .28, .45], .5], [puff(15, .07), '#58a844', '#8fd85a', [-.15, 1.12, -.05], [.8, .26, .65]]]), matte, rocks);
-scatter(model([[cyl(.72, .72, 3, 20), '#8a4f35', '#a5633f', [0, .66, 0], 1, [0, 0, PI / 2]], [cyl(.6, .6, 3.04, 20), '#f0c98e', '#f0c98e', [0, .66, 0], 1, [0, 0, PI / 2]], [cyl(.34, .34, 3.08, 20), '#d9a566', '#d9a566', [0, .66, 0], 1, [0, 0, PI / 2]], [puff(16), '#58a844', '#8fd85a', [-.4, 1.3, 0], [.9, .2, .5]]]), matte, logs);
 { // picnic blanket, basket, cakes, pond stones and lily pads
-  const [c, x] = canvas(512, 512); x.fillStyle = '#fff6e6'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 8; i++) { x.fillStyle = 'rgba(247,84,96,.5)'; x.fillRect(i * 64, 0, 32, 512); x.fillRect(0, i * 64, 512, 32); }
-  x.strokeStyle = '#ef4c5c'; x.lineWidth = 18; x.strokeRect(9, 9, 494, 494);
+  const [c, x] = canvas(512, 512); x.fillStyle = W0.rug[0]; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 8; i++) { x.fillStyle = W0.rug[1]; x.fillRect(i * 64, 0, 32, 512); x.fillRect(0, i * 64, 512, 32); }
+  x.strokeStyle = W0.rug[2]; x.lineWidth = 18; x.strokeRect(9, 9, 494, 494);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const g = new THREE.PlaneGeometry(13, 13, 40, 40).rotateX(-PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), e = smooth(5, 6.5, max(abs(X), abs(Z))); p.setY(i, .06 + e * .09 * (1 + sin(X * 2.1 + Z * 1.700))); }
@@ -329,7 +360,50 @@ scatter(model([[cyl(.72, .72, 3, 20), '#8a4f35', '#a5633f', [0, .66, 0], 1, [0, 
     [cyl(1.1, .9, .12, 32), '#e8f4ff', '#ffffff', [8.2, .16, 1.8]], ...[[7.85, 1.65], [8.6, 1.95]].flatMap(([a, b]) => [[cyl(.38, .26, .42, 18), '#f49ab8', '#ffd0dd', [a, .43, b]], [puff(3, .07), '#fff2dc', '#ffffff', [a, .74, b], [.43, .3, .43]], [sphere(10, 8), '#e8303c', '#ff5a5a', [a, 1.08, b], .13]])]), glossy);
   items.position.set(basket.x, 0, basket.z); items.castShadow = items.receiveShadow = true; scene.add(items); solid.push({x: basket.x + 8.2, z: basket.z + 1.8, r: 1.1});
   const stones = []; for (let i = 0; i < 26; i++) { const q = i / 26 * 2 * PI; stones.push({x: pond.x + cos(q) * pond.r, z: pond.z + sin(q) * pond.r, y: .08, s: between(.42, .68), ry: rnd() * 6}); }
-  scatter(model([[puff(12, .07), '#a7a3b5', '#ece8ee', [0, 0, 0], [1.2, .7, 1]]]), matte, stones);
+  scatter(model([[puff(12, .07), ...{grove: ['#a7a3b5', '#ece8ee'], snow: ['#c4dcf0', '#ffffff'], beach: ['#c79a6c', '#f0d3a4'], sweets: ['#f0c4d4', '#fff4f8'], space: ['#5a4c9c', '#9a8cdc']}[world], [0, 0, 0], [1.2, .7, 1]]]), matte, stones);
+
+}
+/* ---------- each world's own things, all standing on the same kind of layout ---------- */
+const bloom = (x, y, z, c) => [0, 1, 2, 3, 4].map(i => [sphere(8, 6), c, c, [x + cos(i * 1.257) * .15, y, z + sin(i * 1.257) * .15], [.13, .07, .13]]).concat([[sphere(8, 6), '#ffd23f', '#ffd23f', [x, y + .05, z], .09]]);
+const cap = c => model([
+  [lathe([[0, 0], [.42, 0], [.33, .35], [.27, .8], [.3, 1.15], [0, 1.2]]), '#f1dcb8', '#fff8e6'],
+  [lathe([[.25, 1.02], [1, .95], [1.12, 1.08], [1.02, 1.42], [.7, 1.75], [.3, 1.9], [0, 1.93]]), c, c],
+  ...[[0, 1.9, 0, .27], [.72, 1.62, .25, .2], [-.6, 1.66, .4, .22], [.05, 1.6, .8, .2], [-.3, 1.7, -.65, .21], [.55, 1.65, -.55, .19]].map(p => [sphere(12, 8), '#fff6e4', '#fff6e4', p.slice(0, 3), [p[3], p[3] * .5, p[3]]]),
+  [sphere(12, 8), '#fff8e6', '#fff8e6', [.75, .16, .4], [.15, .2, .15]], [sphere(14, 8), c, c, [.75, .36, .4], [.34, .22, .34]]]);
+const size = (l, k) => l.map(o => ({...o, s: (o.s || 1) * k}));
+const ring = (n, d, a, b, s) => Array.from({length: n}, () => { const q = between(a, b), k = R + d + between(-.5, .5); return {x: cos(q) * k, z: sin(q) * k, y: -1.05, s: s * between(.8, 1.2), ry: rnd() * 6}; });
+const spot = n => { const l = []; while (l.length < n) { const q = rnd() * 7, d = sqrt(rnd()) * (R + 1), x = cos(q) * d, z = sin(q) * d; if (hypot(x, z) > 9.5 && free(x, z, .4) && abs(d - 20 - 3.5 * sin(q * 3 + 1)) > 2) l.push({x, z, ry: rnd() * 6, s: between(.7, 1.3)}); } return l; };
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cone = (r, h, n = 14) => new THREE.ConeGeometry(r, h, n), torus = (r, t, a = 2 * PI, n = 28) => new THREE.TorusGeometry(r, t, 10, n, a);
+const crisp = g => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; }; // flat faces for ice and crystals
+const roof = (w, h, d) => { const s = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [0, h]].map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, {depth: d, bevelEnabled: false}).translate(0, 0, -d / 2); };
+const facing = (l, k = .5) => l.map((o, i) => ({...o, ry: sin(i * 2.3) * k})); // things with a face look towards the camera
+const share = (l, n) => Array.from({length: n}, (_, k) => l.filter((o, i) => i % n === k));
+const recolour = (name, fn) => { if (!kit[name]) return null; const g = kit[name].clone(), c = g.attributes.color, n = g.attributes.normal, p = g.attributes.position, t = new THREE.Color(); for (let i = 0; i < c.count; i++) { t.fromBufferAttribute(c, i); fn(t, n.getY(i), p.getY(i)); c.setXYZ(i, t.r, t.g, t.b); } return g; };
+const snowy = new THREE.Color('#f4faff'), frost = name => recolour(name, (c, up) => c.lerp(snowy, smooth(.25, .6, up)));
+const lay = (geo, list, mat = matte) => geo && list.length && scatter(geo, mat, list);
+const crystal = (low, high, spikes) => model(spikes.map(([x, z, r, h, lean]) => [crisp(new THREE.CylinderGeometry(r * .72, r, h * .72, 6)), low, high, [x + lean * h * .36, h * .36, z], 1, [0, 0, -lean]]).concat(spikes.map(([x, z, r, h, lean]) => [crisp(cone(r * .72, h * .28, 6)), high, '#ffffff', [x + sin(lean) * h * .86 + (lean * h * .36 - sin(lean) * h * .36), h * .36 + cos(lean) * h * .5, z], 1, [0, 0, -lean]])));
+const eyesOn = (x, y, z, s) => [-1, 1].flatMap(d => [[sphere(12, 8), '#2a1a3a', '#2a1a3a', [d * x, y, z], s], [sphere(6, 5), '#ffffff', '#ffffff', [d * x - s * .3, y + s * .4, z + s * .75], s * .32]]);
+const posts = (geo, mat, n = 76) => scatter(geo, mat, Array.from({length: n}, (_, i) => { const q = i / n * 2 * PI; return {x: cos(q) * (R + .75), z: sin(q) * (R + .75), ry: PI / 2 - q, i}; }).filter(o => o.i % 19 > 6));
+const fallen = () => { // a gentle fall of flakes, worked out on the graphics chip
+  const n = 260, p = new Float32Array(n * 3).map((v, i) => Math.random() * (i % 3 === 1 ? 26 : 64)), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {t: clock},
+    vertexShader: 'uniform float t;void main(){vec3 p=position;vec2 c=cameraPosition.xz-vec2(0.,14.);p.y=mod(p.y-t*(1.6+fract(p.x)),26.);p.xz=mod(p.xz+vec2(sin(t*.6+p.z),t*.4)-c+32.,64.)-32.+c;vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(projectionMatrix[1][1]*(60.+90.*fract(p.y*0.+position.z))/-v.z,2.,16.);}',
+    fragmentShader: 'void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,1.,1.,smoothstep(.5,.3,d)*.85);}'})); m.frustumCulled = false; scene.add(m); };
+const cornet = model([[new THREE.ConeGeometry(.2, .55, 20).rotateX(PI), '#d9954e', '#f0b870', [0, .275, 0], 1, [0, 0, 0], (v, c) => { const a = atan2(v.z, v.x) * 5; if (sin(a + v.y * 22) > .8 || sin(a - v.y * 22) > .8) c.multiplyScalar(.8); }], [puff(3, .06), '#f58ab8', '#ffc0da', [0, .6, 0], .235], [puff(5, .06), '#fff0d8', '#ffffff', [0, .82, 0], .185], [sphere(12, 8), '#e02040', '#ff6070', [0, 1, 0], .065]]);
+const dressing = {
+grove() {
+trees.forEach((o, i) => o.kind = [0, 3, 1, 4, 2, 5][i % 6]);
+kitted('tree_oak', size(trees.filter(o => o.kind === 3), 6.4), leafy); kitted('tree_detailed', size(trees.filter(o => o.kind === 4), 6), leafy); kitted('tree_pineRoundC', size(trees.filter(o => o.kind === 5), 7), leafy);
+scatter(leafTree('#2f9a45', '#8ade4e', '#ff4b45'), leafy, trees.filter(o => o.kind === 0));
+scatter(leafTree('#e2608f', '#ffc0d4', '#fff4f0'), leafy, trees.filter(o => o.kind === 1));
+scatter(leafTree('#4faa3a', '#c9e84f', '#ff9d2e'), leafy, trees.filter(o => o.kind === 2));
+const bushParts = [[puff(7, .08), '#2f9148', '#7fd64f', [0, .75, 0], [1.3, 1.1, 1.2]], [puff(8, .08), '#2f9148', '#7fd64f', [1, .5, .25], .8], [puff(9, .08), '#2f9148', '#7fd64f', [-1, .5, .2], .85]];
+scatter(model([...bushParts, ...bloom(.2, 1.86, .2, '#fff'), ...bloom(-.95, 1.36, .4, '#fff'), ...bloom(1.05, 1.32, .4, '#fff'), ...bloom(-.3, 1.65, .75, '#fff')]), leafy, bushes);
+scatter(model(bushParts), leafy, hedge.map((o, i) => ({...o, tint: i % 3 ? '#ffffff' : '#e4ffb0'})));
+scatter(cap('#f0524a'), glossy, shrooms.filter((o, i) => i % 2)); scatter(cap('#9b5de0'), glossy, shrooms.filter((o, i) => !(i % 2)));
+scatter(model([[puff(12, .07), '#8c93a8', '#d7dce6', [0, .5, 0], [1.25, .85, 1.05]], [puff(14, .07), '#8c93a8', '#cfd5e0', [1, .28, .45], .5], [puff(15, .07), '#58a844', '#8fd85a', [-.15, 1.12, -.05], [.8, .26, .65]]]), matte, rocks);
+scatter(model([[cyl(.72, .72, 3, 20), '#8a4f35', '#a5633f', [0, .66, 0], 1, [0, 0, PI / 2]], [cyl(.6, .6, 3.04, 20), '#f0c98e', '#f0c98e', [0, .66, 0], 1, [0, 0, PI / 2]], [cyl(.34, .34, 3.08, 20), '#d9a566', '#d9a566', [0, .66, 0], 1, [0, 0, PI / 2]], [puff(16), '#58a844', '#8fd85a', [-.4, 1.3, 0], [.9, .2, .5]]]), matte, logs);
+{ // lily pads
   const pad = new THREE.CylinderGeometry(1, .95, .1, 28, 1, false, .3, 5.7);
   scatter(model([[pad, '#2f9a55', '#5fcf62'], ...[0, 1, 2, 3, 4, 5].map(i => [sphere(10, 8), '#ff8fb8', '#ffe0ec', [cos(i * 1.047) * .25, .25, sin(i * 1.047) * .25], [.17, .3, .17], [sin(i * 1.047) * .6, 0, -cos(i * 1.047) * .6]]), [sphere(10, 8), '#ffd23f', '#ffe680', [0, .28, 0], .15]]), matte,
     [[-1.8, 1.2, 1], [1.5, -1.6, .8], [1.900, 1.700, 1.15], [-.8, -2.300, .7]].map(([x, z, s], i) => ({x: pond.x + x, z: pond.z + z, y: .1, s, ry: i * 2})));
@@ -340,19 +414,135 @@ scatter(model([[cyl(.72, .72, 3, 20), '#8a4f35', '#a5633f', [0, .66, 0], 1, [0, 
   if (camp) { const {x, z} = camp; kitted('tent_detailedOpen', [{x, z: z - 1.4, s: 4.6, ry: 0}]); kitted('campfire_stones', [{x, z: z + 2.2, s: 1.9}]); kitted('log_large', [{x: x - 2.6, z: z + 2, s: 1.8, ry: 1.2}, {x: x + 2.6, z: z + 2, s: 1.8, ry: 1.9}]); kitted('barrel', [{x: x + 3, z: z - 1, s: 1.5}]);
     const f = new THREE.Mesh(model([[new THREE.ConeGeometry(.42, 1.2, 9), '#ff6a1f', '#ffd84a', [0, .7, 0]], [new THREE.ConeGeometry(.24, .8, 8), '#ffd84a', '#fff6c0', [.25, .5, .2]]]), new THREE.MeshBasicMaterial({vertexColors: true})); f.position.set(x, 0, z + 2.2); scene.add(f); }
   if (patch) { const l = [-1, 0, 1].flatMap(r => [0, 1, 2, 3, 4].map(c => ({x: patch.x - 2.1 + c * 1.05, z: patch.z + r * 1.5, s: .95, ry: c * 2 + r}))); kitted('crop_carrot', l.filter((o, i) => i < 5 || i > 9)); kitted('crop_turnip', l.filter((o, i) => i > 4 && i < 10)); kitted('sign', [{x: patch.x + 2.900, z: patch.z + 2.300, s: 1.8, ry: -.3}]); }
-  kitted('pie', [{x: cake.x, z: cake.z, y: .1, s: 2.3}], glossy); kitted('cake-birthday', [{x: cake.x, z: cake.z, y: .36, s: 1.7}], glossy);
-  kitted('donut-sprinkles', [{x: -1.6, z: -5.4, y: .12, s: 1}, {x: -.9, z: -4.9, y: .12, s: .9, ry: 1}], glossy);
-  const ring = (n, d, a, b, s) => Array.from({length: n}, () => { const q = between(a, b), k = R + d + between(-.5, .5); return {x: cos(q) * k, z: sin(q) * k, y: -1.05, s: s * between(.8, 1.2), ry: rnd() * 6}; });
   kitted('tree_palmDetailedTall', ring(12, 6.3, 2.700, 6.700, 6), leafy); kitted('canoe', ring(2, 6.6, .9, 2.2, 5)); kitted('barrel', ring(4, 6.4, 0, 6.2, 1.5)); kitted('pot_large', ring(5, 6.200, 0, 6.2, 1.2));
-  kitted('fence_planks', Array.from({length: 76}, (_, i) => { const q = i / 76 * 2 * PI; return {x: cos(q) * (R + .75), z: sin(q) * (R + .75), s: 2.95, ry: PI / 2 - q, i}; }).filter(o => o.i % 19 > 6));
 }
 { // grass tufts and flowers
-  const spot = n => { const l = []; while (l.length < n) { const q = rnd() * 7, d = sqrt(rnd()) * (R + 1), x = cos(q) * d, z = sin(q) * d; if (hypot(x, z) > 9.5 && free(x, z, .4) && abs(d - 20 - 3.5 * sin(q * 3 + 1)) > 2) l.push({x, z, ry: rnd() * 6, s: between(.7, 1.3)}); } return l; };
   scatter(model([[-.16, .3], [0, 0], [.16, -.32]].map(([x, r]) => [new THREE.ConeGeometry(.075, .5, 5), '#4fa935', '#a5e85c', [x, .22, 0], 1, [0, 0, r]])), matte, spot(620), false);
   scatter(model([[cyl(.025, .025, .36, 5), '#4fa935', '#4fa935', [0, .16, 0]], ...bloom(0, .36, 0, '#ffffff')]), matte, spot(190).map((o, i) => ({...o, tint: ['#ffffff', '#ffd0e4', '#d9c8ff', '#fff0a0'][i % 4]})), false);
 }
+
+kitted('fence_planks', Array.from({length: 76}, (_, i) => { const q = i / 76 * 2 * PI; return {x: cos(q) * (R + .75), z: sin(q) * (R + .75), s: 2.95, ry: PI / 2 - q, i}; }).filter(o => o.i % 19 > 6));
+},
+snow() {
+  const pine = (a, b) => model([[cyl(.3, .45, 1.4), '#6a4238', '#94604a', [0, .7, 0]], ...[[2.1, 2, 2.4], [3.6, 1.55, 2.1], [4.9, 1.1, 1.9]].flatMap(([y, r, h]) => [[cone(r, h, 16), a, b, [0, y, 0]], [cone(r * .74, h * .7, 16), '#dcecf8', '#ffffff', [0, y + h * .19, 0]]])]);
+  const [a, b, c, d] = share(trees, 4); lay(pine('#256a6a', '#4a9f8c'), a, leafy); lay(pine('#2f6f92', '#6fb4c8'), b, leafy); lay(frost('tree_pineRoundC'), size(c, 7), leafy); lay(frost('tree_pineRoundF'), size(d, 7), leafy);
+  const holly = [[puff(7, .08), '#2a7a5c', '#4fae74', [0, .75, 0], [1.3, 1.1, 1.2]], [puff(8, .08), '#2a7a5c', '#4fae74', [1, .5, .25], .8], [puff(9, .08), '#2a7a5c', '#4fae74', [-1, .5, .2], .85], [puff(10, .06), '#e4f1fa', '#ffffff', [0, 1.5, -.05], [1, .5, .95]], [puff(11, .06), '#e4f1fa', '#ffffff', [1.05, 1.05, .2], [.6, .32, .6]], [puff(12, .06), '#e4f1fa', '#ffffff', [-1.05, 1.1, .15], [.62, .32, .62]]];
+  lay(model([...holly, ...[[.3, 1, 1.14], [.52, .88, 1.1], [.38, .76, 1.18], [-.7, .8, 1.02], [-.88, .66, .98], [1.2, .5, 1], [-.1, .5, 1.24]].map(p => [sphere(10, 8), '#d92038', '#ff5a64', p, .14])]), bushes, leafy);
+  lay(model([[puff(5, .06), '#cfe2f2', '#ffffff', [0, .5, 0], [1.35, .95, 1.1]], [puff(6, .06), '#cfe2f2', '#ffffff', [1, .3, .25], .7]]), hedge);
+  const man = (scarf, hat) => model([[sphere(), '#d6e6f4', '#ffffff', [0, .7, 0], .86], [sphere(), '#e0edf8', '#ffffff', [0, 1.65, 0], .62], [sphere(), '#e8f2fa', '#ffffff', [0, 2.45, 0], .47], [cone(.09, .5, 8), '#ff8a2a', '#ff8a2a', [0, 2.42, .64], 1, [PI / 2, 0, 0]], ...eyesOn(.17, 2.6, .41, .07), [torus(.44, .13), scarf, scarf, [0, 2.08, 0], 1, [PI / 2, 0, 0]], [box(.24, .75, .12), scarf, scarf, [.26, 1.72, .55], 1, [-.15, 0, .1]], [cyl(.58, .58, .08, 20), hat, hat, [0, 2.8, 0]], [cyl(.37, .4, .56, 20), hat, hat, [0, 3.1, 0]], [cyl(.41, .41, .12, 20), scarf, scarf, [0, 2.92, 0]], ...[1.45, 1.75].map(y => [sphere(8, 6), '#3a2a4a', '#3a2a4a', [0, y, .6], .07]), ...[-1, 1].map(k => [cyl(.04, .06, 1, 6), '#7a4a35', '#7a4a35', [k * .92, 1.85, 0], 1, [0, 0, -k * 1]])]);
+  const [m1, m2] = share(facing(shrooms), 2); lay(man('#f0524a', '#3f4a8f'), m1); lay(man('#2fa86a', '#7a3fa8'), m2);
+  lay(model([[puff(12, .07), '#6f7fa4', '#a9b8d4', [0, .5, 0], [1.25, .85, 1.05]], [puff(14, .07), '#6f7fa4', '#a9b8d4', [1, .28, .45], .5], [puff(15, .05), '#e6f2fb', '#ffffff', [-.1, 1.05, -.05], [1, .42, .85]], [puff(16, .05), '#e6f2fb', '#ffffff', [1, .6, .42], [.42, .2, .42]]]), rocks);
+  lay(model([[cyl(.72, .72, 3, 20), '#7a4a38', '#94604a', [0, .66, 0], 1, [0, 0, PI / 2]], [cyl(.6, .6, 3.04, 20), '#f0c98e', '#f0c98e', [0, .66, 0], 1, [0, 0, PI / 2]], [cyl(.34, .34, 3.08, 20), '#d9a566', '#d9a566', [0, .66, 0], 1, [0, 0, PI / 2]], [puff(16, .05), '#e6f2fb', '#ffffff', [0, 1.28, 0], [1.4, .24, .56]]]), logs);
+  const gift = (x, y, z, k, c, w) => [[box(1.4, 1.2, 1.4), c, c, [x, y + .6 * k, z], k], [box(1.5, .3, 1.5), c, w, [x, y + 1.15 * k, z], k], [box(.28, 1.24, 1.46), w, w, [x, y + .6 * k, z], k], [box(1.46, 1.24, .28), w, w, [x, y + .6 * k, z], k], [box(.3, .32, 1.54), w, w, [x, y + 1.16 * k, z], k], [box(1.54, .32, .3), w, w, [x, y + 1.16 * k, z], k], ...[-1, 1].map(d => [torus(.24, .09), w, w, [x + d * .24 * k, y + 1.5 * k, z], k, [0, 0, d * .5]])];
+  lay(model(gift(0, 0, 0, 1, '#e8405a', '#ffe08a')), stumps, glossy); lay(model([...gift(-.6, 0, 0, .85, '#3f8fe0', '#ffffff'), ...gift(.65, 0, .1, .8, '#8f56d8', '#ffd23f'), ...gift(0, 1.02, 0, .7, '#35b06a', '#fff0c0')]), stacks, glossy);
+  const ice = [[0, 0, .5, 2.1, 0], [.6, .15, .34, 1.4, .3], [-.55, .2, .36, 1.5, -.32], [.1, .6, .26, .9, .1], [-.2, -.5, .3, 1.1, -.15]];
+  lay(crystal('#6fc4ec', '#dcf6ff', ice), clumps, glossy); lay(crystal('#5fb0e8', '#d0f0ff', ice.map(([x, z, r, h, l]) => [x, z, r * 1.15, h * 1.55, l])), spires, glossy);
+  if (camp) { const row = v => Math.floor(v.y * 5.5), brick = (v, c) => { const a = (atan2(v.z, v.x) / PI + 1) * 9 + (row(v) % 2) * .5; if (v.y * 5.5 % 1 < .1 || a % 1 < .08) c.multiplyScalar(.8); };
+    lay(model([[new THREE.SphereGeometry(1, 72, 40, 0, 2 * PI, 0, PI / 2), '#cfe4f4', '#ffffff', [0, 0, 0], [2.9, 2.7, 2.9], [0, 0, 0], brick], [new THREE.CylinderGeometry(1.25, 1.25, 1.7, 28, 1, false, -PI / 2, PI), '#dcebf8', '#ffffff', [0, 0, 3], 1, [-PI / 2, 0, 0]], [new THREE.CircleGeometry(.92, 24, 0, PI), '#2f4a80', '#2f4a80', [0, 0, 3.88]], [torus(1.08, .2, PI), '#ffffff', '#ffffff', [0, 0, 3.8]]]), [{x: camp.x, z: camp.z - .6}]); }
+  if (patch) { const p = model([[sphere(), '#2a3560', '#46568f', [0, .82, 0], [.62, .82, .56]], [sphere(), '#ffffff', '#ffffff', [0, .74, .14], [.48, .66, .47]], [sphere(), '#2a3560', '#46568f', [0, 1.62, 0], .47], ...[-1, 1].flatMap(d => [[sphere(12, 8), '#ffffff', '#ffffff', [d * .17, 1.6, .25], [.22, .26, .22]], [sphere(12, 8), '#2a3560', '#46568f', [d * .66, .9, 0], [.13, .5, .3], [0, 0, d * .4]], [sphere(10, 6), '#ff9a2e', '#ff9a2e', [d * .25, .06, .3], [.23, .08, .32]]]), ...eyesOn(.17, 1.66, .43, .07), [cone(.13, .32, 8), '#ff9a2e', '#ff9a2e', [0, 1.5, .56], 1, [PI / 2, 0, 0]]]);
+    lay(p, [[-1.7, -.4, 1.2, .5], [1.5, -.9, 1.35, -.3], [.1, -1.8, 1, .1], [-.5, 1.7, .75, .2], [.5, 1.5, .65, -.4], [2.2, 1, .7, -.6]].map(([x, z, k, q]) => ({x: patch.x + x, z: patch.z + z, s: k, ry: q})), glossy); }
+  const berg = crystal('#7fc0e4', '#f0faff', [[0, 0, 1.4, 3, .1], [1.5, .3, .9, 1.8, .3], [-1.3, .2, 1, 2.2, -.25]]); lay(berg, ring(11, 11, 2.4, 7, 1.4).map(o => ({...o, y: -1.9})), glossy); lay(model([[puff(3, .06), '#a9d4ec', '#ffffff', [0, 0, 0], [1.7, .3, 1.3]]]), ring(26, 10.5, 0, 6.2, 1).map(o => ({...o, y: -1.3})));
+  lay(frost('barrel'), ring(4, 6.4, 0, 6.2, 1.5)); lay(model([[puff(2, .05), '#cfe8f6', '#ffffff', [0, 0, 0], [1, .16, 1]]]), [[-1.8, 1.2, 1.2], [1.5, -1.6, 1], [1.9, 1.7, 1.3], [-.8, -2.3, .8]].map(([x, z, k]) => ({x: pond.x + x, z: pond.z + z, y: .1, s: k})));
+  lay(frost('fence_planks'), Array.from({length: 76}, (_, i) => { const q = i / 76 * 2 * PI; return {x: cos(q) * (R + .75), z: sin(q) * (R + .75), s: 2.95, ry: PI / 2 - q, i}; }).filter(o => o.i % 19 > 6));
+  scatter(model([[puff(4, .06), '#dcebf7', '#ffffff', [0, .02, 0], [.5, .16, .4]]]), matte, spot(150), false); scatter(model([[cyl(.025, .025, .4, 5), '#4f9a72', '#4f9a72', [0, .18, 0]], ...bloom(0, .4, 0, '#8fc4ff')]), matte, spot(110).map((o, i) => ({...o, tint: ['#ffffff', '#ffd0e8', '#d8d0ff'][i % 3]})), false);
+  fallen();
+},
+beach() {
+  const [a, b, c] = share(trees, 3); kitted('tree_palmDetailedTall', size(a, 6.4), leafy); kitted('tree_palmBend', size(b, 5.6), leafy); kitted('tree_palmShort', size(c, 4.4), leafy);
+  const fronds = (n, l, k) => Array.from({length: n}, (_, i) => { const q = i / n * 2 * PI + k; return [sphere(9, 6), '#2a9a58', '#8ade5a', [sin(q) * .6 * l, .62 * l, cos(q) * .6 * l], [.2 * l, .07 * l, .78 * l], [-.62, q, 0], (v, c) => { if (abs(v.x) < .16) c.multiplyScalar(1.12); }]; });
+  const hib = (x, y, z, c) => [0, 1, 2, 3, 4].map(i => [sphere(8, 6), c, c, [x + cos(i * 1.257) * .24, y, z + sin(i * 1.257) * .24], [.22, .08, .2]]).concat([[sphere(8, 6), '#ffd23f', '#ffd23f', [x, y + .1, z], .1]]);
+  const turn = parts => parts.map(p => { if (!p[5] || p[5].length < 3) return p; const g = p[0].clone(), e = new THREE.Euler(p[5][0], p[5][1], p[5][2], 'YXZ'); g.scale(...p[4]).applyQuaternion(new THREE.Quaternion().setFromEuler(e)); return [g, p[1], p[2], p[3]]; });
+  const shrub = (c, l) => model([...turn(fronds(9, 1.5 * l, 0)), ...turn(fronds(6, 1.15 * l, .4)).map(p => [p[0], p[1], p[2], [p[3][0] * .5, p[3][1] + .5 * l, p[3][2] * .5]]), ...hib(.35, 1.5 * l, .35, c), ...hib(-.55, 1.3 * l, .45, c), ...hib(.1, 1.45 * l, -.6, c)]);
+  const [h1, h2] = share(bushes, 2); lay(shrub('#ff4f7a', 1), h1, leafy); lay(shrub('#ff9a2e', 1), h2, leafy); lay(model(turn(fronds(8, 1.3, 0))), hedge.map((o, i) => ({...o, tint: i % 3 ? '#ffffff' : '#e8ffb8'})), leafy);
+  const stripes = cs => (v, c) => c.set(cs[Math.floor((atan2(v.z, v.x) / PI + 1) * cs.length / 2 * (cs.length < 6 ? 2 : 1) + .001) % cs.length]);
+  const beachball = cs => model([[new THREE.SphereGeometry(1, 48, 24), '#fff', '#fff', [0, .95, 0], 1, [.5, 0, .4], stripes(cs)], [sphere(10, 6), '#fff', '#fff', [-.36, 1.76, .42], [.17, .1, .17], [.5, 0, .4]]]);
+  const [s1, s2] = share(shrooms, 2); lay(beachball(['#ff4f5e', '#ffffff', '#2f9fe8', '#ffffff', '#ffc92e', '#ffffff']), s1, glossy); lay(beachball(['#ff8a2e', '#fff3d8', '#19b8a6', '#fff3d8', '#ff5fa0', '#fff3d8']), s2, glossy);
+  const starfish = (x, y, z, c, k = 1) => [0, 1, 2, 3, 4].map(i => { const q = i * 1.257; return [sphere(8, 6), c, '#ffd0a0', [x + sin(q) * .24 * k, y, z + cos(q) * .24 * k], [.12 * k, .08 * k, .28 * k], [0, q, 0]]; });
+  lay(model([[puff(12, .07), '#a87c5a', '#e0bc90', [0, .5, 0], [1.25, .85, 1.05]], [puff(14, .07), '#a87c5a', '#d8b084', [1, .28, .45], .5], [puff(15, .07), '#3f9a6a', '#8fd85a', [-.7, .9, -.3], [.5, .3, .5]], ...starfish(.12, 1.33, .15, '#ff6a4a', 1.3)]), rocks);
+  const tower = (x, z, r, h, f) => [[cyl(r * .92, r, h, 18), '#d9a35c', '#eec27c', [x, h / 2, z]], ...[0, 1, 2, 3, 4, 5].map(i => [box(r * .5, .24, r * .34), '#eec27c', '#f6d598', [x + sin(i * 1.047) * r * .78, h + .1, z + cos(i * 1.047) * r * .78], 1, [0, i * 1.047, 0]]), ...(f ? [[cyl(.03, .03, 1, 6), '#fff', '#fff', [x, h + .5, z]], [crisp(cone(.24, .56, 3)), f, f, [x + .28, h + .8, z], [1, 1, .2], [0, 0, -PI / 2]]] : [])];
+  lay(model([[puff(3, .05), '#dcaa64', '#f0c888', [0, .12, 0], [1.75, .32, 1.55]], ...tower(-.85, .15, .5, 1.3), ...tower(.85, .15, .5, 1.3), ...tower(0, -.55, .62, 2.1, '#ff4f5e'), [box(1.5, .95, .5), '#d9a35c', '#eec27c', [0, .5, .2]], [new THREE.CircleGeometry(.3, 16), '#7a4a2c', '#7a4a2c', [0, .42, .46], [.9, 1.2, 1]]]), facing(logs, .4)); lay(model([[puff(3, .05), '#dcaa64', '#f0c888', [0, .1, 0], [1.4, .26, 1.3]], ...tower(-.4, 0, .46, 1.1, '#2f9fe8'), ...tower(.55, .2, .38, .8, '#ffc92e')]), facing(stacks, .4));
+  const board = (a, b) => model([[new THREE.SphereGeometry(1, 28, 40), a, a, [0, 1.75, 0], [.6, 1.95, .1], [-.14, 0, .06], (v, c) => { if (abs(v.x) < .1) c.set('#ffffff'); else if (abs(v.y - .15) < .22) c.set(b); }], [puff(4, .05), '#dcaa64', '#f0c888', [0, .05, 0], [.9, .28, .6]]]);
+  const [b1, b2] = share(facing(spires, .5), 2); lay(board('#ff5a6a', '#ffd23f'), b1, glossy); lay(board('#1fb4c8', '#ff8a2e'), b2, glossy);
+  const scallop = model([[new THREE.SphereGeometry(1, 48, 18, 0, 2 * PI, 0, PI / 2), '#ff9ab0', '#ffe4e0', [0, .05, 0], [.95, .55, .8], [-.35, 0, 0], (v, c) => { if (sin(atan2(v.x, v.z + .9) * 26) > .3) c.multiplyScalar(.82); }], [puff(1, .05), '#ffb8a0', '#fff0dc', [.95, .22, .5], [.34, .28, .4]], [sphere(12, 8), '#ffffff', '#ffffff', [-.75, .22, .65], .22]]);
+  const [c1, c2] = share(clumps, 2); lay(scallop, facing(c1), glossy); kitted('coconut', c2.flatMap(o => [[0, 0, 1.05], [.75, .35, .85], [-.35, .75, .75]].map(([x, z, k]) => ({x: o.x + x, z: o.z + z, s: k, ry: x * 5 + z}))));
+  kitted('barrel', size(stumps, 1.7));
+  const cloth = cs => (v, c) => c.set(cs[Math.floor((atan2(v.z, v.x) / PI + 1) * 6 + .001) % 2]);
+  const parasol = (c, k = 1) => [[cyl(.07, .07, 3.4 * k, 8), '#fff6e6', '#fff6e6', [0, 1.7 * k, 0]], [new THREE.ConeGeometry(1, .55, 48, 4, true), c, c, [0, 3.2 * k, 0], [1.9 * k, 1.6 * k, 1.9 * k], [0, 0, 0], cloth([c, '#fffaf0'])], [sphere(10, 8), c, c, [0, 3.68 * k, 0], .12]];
+  if (camp) { const plank = (v, c) => { if (Math.floor(v.x * 2.4 + 20) % 2) c.set('#fffaf0'); }, hut = []; for (let i = 0; i < 9; i++) hut.push([box(.45, 2.5, 3), i % 2 ? '#fffaf0' : '#2fb4d0', i % 2 ? '#fffaf0' : '#5fd0e4', [-1.8 + i * .45, 1.25, 0]]);
+    lay(model([...hut, [roof(4.05, 1.5, 3), '#fffaf0', '#fffaf0', [0, 2.5, 0]], ...[-1, 1].map(d => [box(2.9, .18, 3.7), '#ff5a5e', '#ff7a6a', [d * 1.16, 3.18, 0], 1, [0, 0, -d * .64]]), [box(1.1, 1.8, .1), '#ffc93c', '#ffd86a', [0, .9, 1.53]], [sphere(8, 6), '#8a4a2c', '#8a4a2c', [.36, .9, 1.6], .08], [new THREE.TorusGeometry(.4, .14, 10, 24), '#ff5a5e', '#ff5a5e', [0, 2.9, 1.56]], [box(4.6, .16, 4.2), '#c8925a', '#d8a56a', [0, .04, .3]]]), [{x: camp.x, z: camp.z - .4, ry: .2}]); }
+  if (patch) { const bed = (x, c, q) => [[box(1.1, .16, 2), c, c, [x, .5, .5]], [box(1.1, .16, 1.2), c, c, [x, .92, -.85], 1, [.9, 0, 0]], [box(.7, .16, .36), '#fffaf0', '#fffaf0', [x, 1.32, -1.04], 1, [.9, 0, 0]], ...[[-.45, 1.3], [.45, 1.3], [-.45, -.4], [.45, -.4]].map(([a, b]) => [cyl(.06, .06, .5, 6), '#fffaf0', '#fffaf0', [x + a, .25, b]])];
+    lay(model([...bed(-1.5, '#ff7a5a'), ...bed(1.5, '#2fb4d0'), [cyl(.5, .4, .6, 16), '#c8925a', '#e0b070', [0, .3, .7]]]), [{x: patch.x, z: patch.z + .5, s: 1.1}], glossy); lay(model(parasol('#ff4f7a', 1.05)), [{x: patch.x, z: patch.z - .9}]); kitted('cocktail', [{x: patch.x, z: patch.z + 1.25, y: .66, s: .85}], glossy); }
+  kitted('canoe', ring(3, 6.6, .7, 2.4, 5)); lay(board('#ffc92e', '#ff5a6a'), ring(4, 6, 3.4, 6, 1).map(o => ({...o, ry: 0})), glossy); lay(scallop, ring(9, 6.4, 0, 6.2, .8)); lay(beachball(['#ff4f5e', '#ffffff', '#2f9fe8', '#ffffff', '#ffc92e', '#ffffff']), ring(3, 9.5, .6, 2.5, 1), glossy);
+  const boat = c => model([[new THREE.SphereGeometry(1, 28, 12, 0, 2 * PI, PI / 2, PI / 2), c, '#ffffff', [0, .9, 0], [2.6, 1.3, 1.1]], [cyl(1, 1, .1, 28), '#d8a56a', '#d8a56a', [0, .9, 0], [2.5, 1, 1.02]], [cyl(.09, .09, 5, 8), '#8a5a3a', '#8a5a3a', [0, 3.3, 0]], [crisp(roof(4.2, 4, .1)), '#ffffff', '#ffffff', [.1, 1.5, 0]], [box(3, .5, .14), c, c, [.1, 2.4, 0]]]); lay(boat('#ff5a5e'), [{x: -26, z: -58, y: -1.6, s: 1.7, ry: .3}, {x: 48, z: -52, y: -1.6, s: 1.5, ry: -.4}], matte);
+  kitted('fence_planks', Array.from({length: 76}, (_, i) => { const q = i / 76 * 2 * PI; return {x: cos(q) * (R + .75), z: sin(q) * (R + .75), s: 2.95, ry: PI / 2 - q, i, tint: '#fff4e0'}; }).filter(o => o.i % 19 > 6));
+  lay(model(starfish(0, .1, 0, '#ff7a5a', 1.5)), [...spot(16), ...[[pond.x - 1.7, pond.z + 1.3], [pond.x + 1.6, pond.z - 1.4]].map(([x, z]) => ({x, z, s: 1.6}))].map((o, i) => ({...o, tint: i % 2 ? '#ffffff' : '#ffc0e0'})));
+  scatter(model([[-.2, .4], [-.08, .1], [.08, -.15], [.2, -.42]].map(([x, k]) => [cone(.06, .8, 5), '#8fae4a', '#dcea8a', [x, .34, 0], 1, [0, 0, k]])), matte, spot(210), false);
+  scatter(model([[puff(3, .05), '#ffd0c0', '#ffffff', [0, .08, 0], [.22, .12, .18]]]), matte, spot(150).map((o, i) => ({...o, tint: ['#ffffff', '#ffd0b0', '#e8d0ff'][i % 3]})), false);
+},
+sweets() {
+  const swirl = (a, b, n = 7) => (v, c) => c.set(sin(atan2(v.y, v.x) * 2 + hypot(v.x, v.y) * n) > 0 ? a : b), candy = (a, b, k = 5) => (v, c) => c.set(sin(v.y * k + atan2(v.z, v.x)) > 0 ? a : b);
+  const lolly = (a, b) => model([[cyl(.17, .2, 3.6, 12), '#fff4e8', '#ffffff', [0, 1.8, 0]], [new THREE.SphereGeometry(1, 44, 36), a, a, [0, 4.6, 0], [1.75, 1.75, .55], [0, 0, 0], swirl(a, b)], [torus(1.5, .2), a, b, [0, 4.6, 0]], [sphere(10, 8), b, b, [-.32, 3, .1], [.36, .24, .16], [0, 0, .5]], [sphere(10, 8), b, b, [.32, 3, .1], [.36, .24, .16], [0, 0, -.5]]]);
+  const floss = (a, b) => leafTree(a, b, '#ffffff', ['#ff8fb8', '#ffffff', '#ff8fb8']);
+  const [t1, t2, t3, t4, t5] = share(trees, 5); lay(lolly('#ff4f8a', '#fff0f6'), facing(t1, .35), glossy); lay(floss('#f07ab0', '#ffd0e6'), t2, leafy); lay(lolly('#8f5ae0', '#ffe27a'), facing(t3, .35), glossy); lay(floss('#6fb0f0', '#d4ecff'), t4, leafy); lay(cornet, size(t5, 5.2), glossy);
+  const dots = (n, r, y, k) => Array.from({length: n}, (_, i) => { const q = i * 2.4, u = .9 * sqrt((i + .5) / n); return [sphere(7, 5), ['#ff5a8a', '#ffd23f', '#5fb8ff', '#ffffff', '#9a6af0'][i % 5], undefined, [cos(q) * r * u, y + sqrt(1 - u * u) * k, sin(q) * r * u], .12]; });
+  const mound = (a, b) => model([[puff(7, .08), a, b, [0, .75, 0], [1.3, 1.1, 1.2]], [puff(8, .08), a, b, [1, .5, .25], .8], [puff(9, .08), a, b, [-1, .5, .2], .85], ...dots(18, 1.3, .75, 1.17)]), [m1, m2] = share(bushes, 2); lay(mound('#f490be', '#ffd8ea'), m1, leafy); lay(mound('#b48af0', '#e8d8ff'), m2, leafy);
+  const sugar = (v, c) => { if (sin(v.x * 23) * sin(v.y * 27) * sin(v.z * 25) > .3) c.lerp(new THREE.Color('#fff'), .7); }, gum = c => model([[new THREE.LatheGeometry([[0, 0], [.95, 0], [1, .12], [.92, .7], [.72, 1.15], [.4, 1.4], [0, 1.48]].map(p => new THREE.Vector2(...p)), 32), c, c, [0, 0, 0], 1, [0, 0, 0], sugar]]);
+  lay(gum('#ffffff'), hedge.map((o, i) => ({...o, s: o.s * 1.05, tint: ['#ff8fb8', '#ffd86a', '#8fdc7a', '#7fc4ff', '#c49aff'][i % 5]})), matte);
+  const [g1, g2x, g3] = share(shrooms, 3); lay(gum('#ff4f6a'), g1, glossy); lay(gum('#ff9a2e'), g2x, glossy); lay(gum('#9a5ae8'), g3, glossy);
+  lay(model([[puff(12, .04), '#5a301e', '#8a5436', [0, .72, 0], [1.2, .95, 1.1]], [puff(5, .1), '#fff0e4', '#ffffff', [0, 1.22, 0], [.95, .5, .88]], [sphere(14, 10), '#d8203c', '#ff5a64', [0, 1.88, 0], .27], [cyl(.025, .025, .4, 5), '#4a9a3a', '#4a9a3a', [.08, 2.2, 0], 1, [0, 0, -.3]]]), rocks, glossy);
+  const roll = d => [new THREE.RingGeometry(.01, .84, 40, 16), '#fff', '#fff', [d * 1.52, .84, 0], 1, [0, d * PI / 2, 0], (v, c) => c.set(sin(hypot(v.x, v.y) * 15 + atan2(v.y, v.x) * d) > -.1 ? '#ffd9a0' : '#e83f6a')];
+  lay(model([[cyl(.84, .84, 3, 28), '#e8a860', '#ffd090', [0, .84, 0], 1, [0, 0, PI / 2]], roll(1), roll(-1), [puff(4, .06), '#fff0e4', '#ffffff', [0, 1.6, 0], [1.4, .18, .55]]]), logs);
+  kitted('cupcake', size(stumps, 2.3), glossy);
+  const mac = (y, a, x) => [[cyl(1, 1.04, .1, 28), '#fff4e4', '#fff4e4', [x, y + .42, 0]], [sphere(24, 12), a, a, [x, y + .24, 0], [1.1, .28, 1.1]], [sphere(24, 12), a, '#ffffff', [x, y + .62, 0], [1.1, .3, 1.1]]]; lay(model([...mac(0, '#ff8fb4', 0), ...mac(.85, '#8fd4a0', .1), ...mac(1.7, '#b48af0', -.06)]), stacks, matte);
+  const mini = (x, z, h, a, b, q) => [[cyl(.07, .07, h, 8), '#ffffff', '#ffffff', [x, h / 2, z]], [new THREE.SphereGeometry(1, 28, 22), a, a, [x, h + .4, z], [.62, .62, .24], [0, q, 0], swirl(a, b, 6)]]; lay(model([...mini(0, -.2, 1.9, '#ff4f5e', '#ffffff', 0), ...mini(-.65, .3, 1.2, '#2fa8e0', '#fff0a0', .4), ...mini(.65, .3, 1.35, '#58b84a', '#ffffff', -.4)]), facing(clumps, .4), glossy);
+  class Hook extends THREE.Curve { getPoint(t, o = V()) { return t < .62 ? o.set(0, t / .62 * 2.7, 0) : o.set(.55 - .55 * cos((t - .62) / .38 * PI * 1.05), 2.7 + .62 * sin((t - .62) / .38 * PI * 1.05), 0); } }
+  const cane = (c, k = 1) => [new THREE.TubeGeometry(new Hook(), 56, .24, 10), c, c, [0, 0, 0], k, [0, 0, 0], (v, q) => q.set(sin(v.y * 6 + v.x * 7 + v.z * 5) > 0 ? c : '#ffffff')];
+  lay(model([cane('#f03a50', 1.1), [puff(4, .08), '#ffe4f0', '#ffffff', [0, .08, 0], [.95, .3, .8]]]), facing(spires, .6), glossy);
+  if (camp) { const drip = Array.from({length: 13}, (_, i) => [sphere(10, 8), '#ffffff', '#ffffff', [0, 0, 0], 1]).flatMap((_, i) => { const u = i / 6 - 1; return [[sphere(10, 8), '#ffffff', '#ffffff', [u * 2.3, 4.05 - abs(u) * 1.9, 1.95], [.24, .24, .16]]]; });
+    lay(model([[box(3.7, 2.3, 3.2), '#b06a38', '#cc8448', [0, 1.15, 0]], [roof(3.7, 1.6, 3.2), '#cc8448', '#cc8448', [0, 2.3, 0]], ...[-1, 1].map(d => [box(3, .26, 3.9), '#8a4a2c', '#a05a34', [d * 1.13, 3.12, 0], 1, [0, 0, -d * .69]]), ...drip, ...[-1, 1].flatMap(d => [0, 1, 2].flatMap(i => [0, 1].map(k => [sphere(10, 8), ['#ff4f7a', '#ffd23f', '#5fc46a', '#5fb8ff', '#b47af0', '#ff9a3a'][i * 2 + k], undefined, [d * (.6 + k * 1.05), 3.78 - k * .87, -1.2 + i * 1.2], .25]))), [box(.95, 1.5, .1), '#ff6fa0', '#ff9ac0', [0, .75, 1.62]], [sphere(8, 6), '#ffe27a', '#ffe27a', [.3, .75, 1.72], .08], ...[-1.22, 1.22].flatMap(x => [[box(.8, .8, .08), '#fff0a8', '#fffbe0', [x, 1.35, 1.62]], [box(.94, .1, .14), '#ffffff', '#ffffff', [x, 1.35, 1.64]], [box(.1, .94, .14), '#ffffff', '#ffffff', [x, 1.35, 1.64]], [box(1, .14, .2), '#ffffff', '#ffffff', [x, .9, 1.64]]])]), [{x: camp.x, z: camp.z - .4, ry: .15}], glossy);
+    lay(model([cane('#3fae5a', .95)]), [{x: camp.x - 2.7, z: camp.z + 1.8}, {x: camp.x + 2.7, z: camp.z + 1.8, ry: PI}], glossy); }
+  if (patch) { kitted('sundae', [{x: patch.x, z: patch.z - .7, s: 4.2}], glossy); kitted('donut', [{x: patch.x - 2, z: patch.z + .9, s: 2}], glossy); kitted('donut-chocolate', [{x: patch.x + 2, z: patch.z + .8, s: 2, ry: 1}], glossy); kitted('muffin', [{x: patch.x, z: patch.z + 2, s: 1.7}], glossy); }
+  lay(gum('#ffffff'), ring(20, 6.2, 0, 6.2, 1.2).map((o, i) => ({...o, tint: ['#ff8fb8', '#ffd86a', '#8fdc7a', '#7fc4ff'][i % 4]}))); lay(lolly('#ff9a2e', '#fff3d8'), ring(9, 6.3, 2.8, 6.6, 1.2).map(o => ({...o, ry: 0})), glossy); kitted('donut-sprinkles', ring(6, 11, .2, 3, 4).map(o => ({...o, y: -1.7})), glossy);
+  lay(model([[cyl(.95, 1, .3, 24), '#f0b870', '#ffd8a0', [0, .02, 0]], [cyl(.75, .75, .06, 24), '#ffc4dc', '#ffc4dc', [0, .19, 0]]]), [[-1.8, 1.2, 1], [1.5, -1.6, .8], [1.9, 1.7, 1.15], [-.8, -2.3, .7]].map(([x, z, k]) => ({x: pond.x + x, z: pond.z + z, y: .1, s: k})), glossy);
+  posts(model([[cyl(.16, .16, 1.7, 10).toNonIndexed(), '#fff', '#fff', [0, .85, 0]], ...[0, 1, 2, 3].map(i => [torus(.165, .05, 2 * PI, 12), '#f0486a', '#f0486a', [0, .25 + i * .42, 0], 1, [PI / 2 + .4, 0, 0]]), [sphere(14, 10), '#ffc93c', '#ffe27a', [0, 1.85, 0], .3], [cyl(.06, .06, 2.9, 8), '#ff8fb8', '#ff8fb8', [0, 1.15, 0], 1, [0, 0, PI / 2]]]), glossy);
+  scatter(model([[new THREE.CapsuleGeometry(.09, .34, 3, 8), '#ffffff', '#ffffff', [0, .1, 0], 1, [PI / 2, 0, 0]]]), matte, spot(330).map((o, i) => ({...o, tint: ['#ff6fa8', '#ffd23f', '#ffffff', '#6fb8ff', '#b07aff'][i % 5]})), false);
+},
+space() {
+  const bulb = (a, b, c) => model([[cyl(.2, .42, 3.4, 12), a, b, [0, 1.7, 0]], [cyl(.1, .14, 1.5, 8), a, b, [.55, 2.4, 0], 1, [0, 0, -.9]], [cyl(.1, .14, 1.3, 8), a, b, [-.5, 1.9, .1], 1, [0, 0, .9]], [sphere(24, 18), c, '#ffffff', [0, 4.3, 0], [1.6, 1.45, 1.6], [0, 0, 0], (v, q) => { q.lerp(new THREE.Color(c), .8); if (sin(v.x * 7) * sin(v.y * 7 + 1) * sin(v.z * 7 + .5) > .32) q.lerp(new THREE.Color(b), .7); }], [sphere(16, 12), c, undefined, [1.4, 3, 0], .52], [sphere(16, 12), c, undefined, [-1.25, 2.45, .1], .44]]);
+  const gem = [[0, 0, .75, 4.6, 0], [.95, .15, .5, 3, .28], [-.9, .2, .52, 3.2, -.3], [.1, .85, .36, 1.8, .12]];
+  const [t1, t2, t3, t4] = share(trees, 4); lay(bulb('#2a8f8a', '#6fe0c4', '#ff9ad4'), t1, leafy); lay(crystal('#4a7af0', '#a8f0ff', gem), t2, glossy); lay(bulb('#6a3ab8', '#b88af8', '#a8f47a'), t3, leafy); lay(crystal('#e04aa8', '#ffc0ec', gem), t4, glossy);
+  const cr = (v, c) => { for (const [x, y, z, r] of [[.5, .75, .45, .32], [-.5, .7, .5, .25], [0, .5, .87, .22], [-.2, .98, -.1, .26]]) { const d = hypot(v.x - x, v.y - y, v.z - z); if (d < r) c.multiplyScalar(d > r * .75 ? 1.15 : .72); } };
+  const lump = (k, a, b) => { const g = new THREE.SphereGeometry(1, 28, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + .06 * (sin(x * 4 + k) * cos(y * 5 + k) + sin(z * 5 - k)); p.setXYZ(i, x * n, y * n, z * n); } g.computeVertexNormals(); return [g, a, b]; };
+  lay(model([[...lump(3, '#6a5aa4', '#c4b6ee'), [0, .55, 0], [1.25, .95, 1.1], [0, 0, 0], cr], [puff(14, .07), '#6a5aa4', '#b4a6e4', [1, .28, .45], .5]]), rocks); lay(model([[puff(12, .08), '#5a4a98', '#a090dc', [0, .45, 0], [1.25, .85, 1.05]], [puff(14, .07), '#5a4a98', '#a090dc', [1, .28, .3], .55]]), hedge);
+  const [s1, s2] = share(shrooms, 2); lay(cap('#19b8a6'), s1, glossy); lay(cap('#ff5fa8'), s2, glossy);
+  const feeler = (c, tip) => model([[puff(4, .06), '#3a2f80', '#5f50b0', [0, .22, 0], [1.05, .45, 1]], ...Array.from({length: 9}, (_, i) => { const q = i * 2.4, k = i ? .35 + .06 * i : 0, h = 2.3 - i * .1; return [[cyl(.09, .19, h, 8), '#3a7f9a', c, [cos(q) * k * .9, h * .46, sin(q) * k * .9], 1, [sin(q) * k * .8, 0, -cos(q) * k * .8]], [sphere(12, 9), tip, undefined, [cos(q) * k * 1.85, h * .94 - k * .3, sin(q) * k * 1.85], .3]]; }).flat()]);
+  const [b1, b2] = share(bushes, 2); lay(feeler('#5fe0c0', '#ffd23f'), b1, leafy); lay(feeler('#a88af8', '#ff7ac0'), b2, leafy);
+  const wheel = (x, z) => [[cyl(.42, .42, .34, 18), '#3a3560', '#4a4478', [x, .42, z], 1, [PI / 2, 0, 0]], [cyl(.2, .2, .37, 12), '#ffc93c', '#ffc93c', [x, .42, z], 1, [PI / 2, 0, 0]]];
+  lay(model([...[-1.05, 0, 1.05].flatMap(x => [...wheel(x, .72), ...wheel(x, -.72)]), [box(2.5, .55, 1.15), '#e4e8f4', '#ffffff', [0, .92, 0]], [box(2.52, .14, 1.17), '#ff6a4a', '#ff6a4a', [0, .86, 0]], [box(1.5, .07, 1.7), '#2f5fd0', '#4f8fff', [-.4, 1.5, 0], 1, [0, 0, .12]], [cyl(.05, .05, .4, 6), '#a0a4b8', '#a0a4b8', [-.4, 1.3, 0]], [cyl(.06, .06, 1, 8), '#a0a4b8', '#a0a4b8', [.9, 1.6, 0]], [box(.7, .42, .42), '#e4e8f4', '#ffffff', [1, 2.2, 0]], [sphere(14, 10), '#1f2a50', '#3f6fc0', [1.36, 2.2, 0], [.12, .16, .16]]]), logs.map((o, i) => ({...o, ry: -.7 + i})), glossy);
+  lay(model([[cyl(.5, .66, .4, 16), '#7a78a8', '#a8a6d0', [0, .2, 0]], [cyl(.1, .14, 1, 8), '#c4c4e0', '#c4c4e0', [0, .8, 0]], [lathe([[0, 0], [.6, .1], [1.05, .42], [1.12, .5], [1.02, .52], [.55, .24], [0, .15]]), '#c4d0f0', '#ffffff', [0, 1.3, 0], 1.1, [.75, 0, 0]], [cyl(.05, .05, .9, 6), '#ff6a4a', '#ff6a4a', [0, 1.72, .4], 1, [.75, 0, 0]], [sphere(10, 8), '#ffd23f', '#ffd23f', [0, 2.06, .73], .16]]), facing(stumps, .5), glossy);
+  const can = (x, z, y, c) => [[cyl(.5, .5, 1.1, 20), c, c, [x, y + .55, z]], [cyl(.52, .52, .12, 20), '#e8ecf8', '#e8ecf8', [x, y + .12, z]], [cyl(.52, .52, .12, 20), '#e8ecf8', '#e8ecf8', [x, y + .98, z]], [cyl(.3, .3, .1, 16), '#3a3560', '#3a3560', [x, y + 1.13, z]]]; lay(model([...can(-.6, 0, 0, '#ff8a3a'), ...can(.55, -.25, 0, '#2fb4d0'), ...can(.1, .65, 0, '#8fd84a'), ...can(0, .1, 1.18, '#ffc93c')]), stacks, glossy);
+  lay(crystal('#e04aa8', '#ffc8f0', gem.map(([x, z, r, h, l]) => [x * .65, z * .7, r * .62, h * .4, l])), clumps, glossy); lay(crystal('#2a9ae0', '#b8fff4', gem.map(([x, z, r, h, l]) => [x * .75, z * .8, r * .72, h * .7, l])), spires, glossy);
+  if (camp) { const fins = [0, 1, 2].map(i => { const q = i * 2.094 + .52; return [sphere(16, 12), '#e83f4a', '#ff6a5a', [sin(q) * 1.45, 1.35, cos(q) * 1.45], [.16, 1.2, .75], [0, q, 0]]; });
+    lay(model([[cyl(3.3, 3.5, .3, 40), '#5a5490', '#7a74b4', [0, .12, 0]], [new THREE.RingGeometry(2.6, 2.9, 40), '#ffc93c', '#ffc93c', [0, .29, 0], 1, [-PI / 2, 0, 0]], [new THREE.LatheGeometry([[0, .9], [.85, .9], [1.3, 1.8], [1.5, 3], [1.35, 4.4], [.95, 5.6], [.4, 6.5], [0, 6.85]].map(p => new THREE.Vector2(...p)), 36), '#e8ecf8', '#ffffff', [0, 0, 0], 1, [0, 0, 0], (v, c) => { if (v.y > 5.4) c.set('#ff4f5a'); }], [cyl(1.52, 1.5, .26, 36), '#ff4f5a', '#ff4f5a', [0, 2.6, 0]], [cyl(.75, .95, .5, 24), '#4a4478', '#6a64a0', [0, .7, 0]], ...fins, [torus(.52, .13), '#ffc93c', '#ffc93c', [0, 3.95, 1.33], 1, [-.13, 0, 0]], [sphere(18, 12), '#3f9fe0', '#b8ecff', [0, 3.95, 1.26], [.48, .48, .16], [-.13, 0, 0]]]), [{x: camp.x, z: camp.z}], glossy); }
+  if (patch) { lay(model([[new THREE.LatheGeometry([[0, 1], [1.2, 1.05], [2.7, 1.6], [3, 1.85], [2.7, 2.08], [1.5, 2.5], [0, 2.6]].map(p => new THREE.Vector2(...p)), 44), '#7a86c0', '#e8ecff'], [torus(1.55, .16), '#ff6fb8', '#ff6fb8', [0, 2.5, 0], 1, [PI / 2, 0, 0]], ...Array.from({length: 10}, (_, i) => [sphere(10, 8), i % 2 ? '#ffd23f' : '#5ff0b0', undefined, [cos(i * .628) * 2.55, 2.12, sin(i * .628) * 2.55], .24]), ...[0, 1, 2].map(i => [cyl(.09, .14, 1.4, 8), '#a0a4c8', '#a0a4c8', [cos(i * 2.094 + .5) * 1.7, .62, sin(i * 2.094 + .5) * 1.7]]), [sphere(20, 16), '#4fc45a', '#a8f07a', [0, 3.1, 0], [.72, .85, .66]], [sphere(12, 10), '#fff', '#fff', [0, 3.3, .5], [.36, .38, .24]], [sphere(12, 8), '#2a1a3a', '#2a1a3a', [0, 3.32, .7], [.17, .2, .1]], [torus(.24, .05, PI), '#2a5a2a', '#2a5a2a', [0, 2.95, .62], 1, [0, 0, PI]], ...[-1, 1].flatMap(d => [[cyl(.04, .05, .6, 6), '#4fc45a', '#a8f07a', [d * .3, 4.05, 0], 1, [0, 0, -d * .4]], [sphere(10, 8), '#ff6fb8', '#ff9ad0', [d * .42, 4.35, 0], .15]])]), [{x: patch.x, z: patch.z, s: 1.1}], glossy); const dome = new THREE.Mesh(new THREE.SphereGeometry(1.62, 32, 16, 0, 2 * PI, 0, PI / 2), new THREE.MeshStandardMaterial({color: '#c8f4ff', transparent: true, opacity: .28, roughness: .05, depthWrite: false})); dome.scale.set(1, 1.5, 1); dome.position.set(patch.x, 2.75, patch.z); scene.add(dome); }
+  posts(model([[cyl(.12, .2, 1.3, 10), '#5a5490', '#a09ad4', [0, .65, 0]], [sphere(14, 10), '#7ff0ff', '#e4ffff', [0, 1.5, 0], .3], [cyl(.05, .05, 2.9, 8), '#5fd0ec', '#5fd0ec', [0, 1, 0], 1, [0, 0, PI / 2]]]), glossy);
+  lay(model([[sphere(16, 10), '#2ad48f', '#c8ffd8', [0, .1, 0], [1, .4, 1]]]), [[-1.8, 1.2, 1], [1.5, -1.6, .7], [1.9, 1.7, 1.1], [-.8, -2.3, .6]].map(([x, z, k]) => ({x: pond.x + x, z: pond.z + z, s: k})), glossy);
+  scatter(model([[puff(3, .1), '#5f50a4', '#b0a2ea', [0, .06, 0], [.22, .15, .18]]]), matte, spot(170), false); scatter(model([[cyl(.03, .04, .5, 5), '#4ad0b0', '#4ad0b0', [0, .24, 0]], [sphere(8, 6), '#ffffff', '#ffffff', [0, .55, 0], .13]]), matte, spot(190).map((o, i) => ({...o, tint: ['#ffe27a', '#ff9ad4', '#8ff4ff'][i % 3]})), false);
+  // planets, stars and drifting rocks round the island
+  const sky = (parts, x, y, z, k, tilt) => { const m = new THREE.Mesh(model(parts), new THREE.MeshLambertMaterial({vertexColors: true, fog: false, emissive: '#ffffff', emissiveIntensity: .06})); m.position.set(x, y, z); m.scale.setScalar(k); m.rotation.z = tilt; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); };
+  const band = cs => (v, c) => c.set(cs[Math.floor((v.y + 1) * 4.5 + .3 * sin(v.x * 3)) % cs.length]);
+  sky([[new THREE.SphereGeometry(1, 48, 40), '#fff', '#fff', [0, 0, 0], 1, [0, 0, 0], band(['#ffb05a', '#ffd08a', '#ff945a', '#ffe0a8'])], [new THREE.RingGeometry(1.35, 2.1, 64, 3), '#ffe4b0', '#ffe4b0', [0, 0, 0], 1, [-1.25, 0, 0], (v, c) => { if (abs(hypot(v.x, v.y) - 1.6) < .1) c.set('#e09a6a'); }]], -40, 0, -92, 10, .3);
+  sky([[new THREE.SphereGeometry(1, 40, 30), '#3fb0d8', '#9af0e4', [0, 0, 0], 1, [0, 0, 0], (v, c) => { if (sin(v.x * 5 + 1) * sin(v.y * 6) + sin(v.z * 5) * .4 > .45) c.set('#7ae08a'); }]], 34, 0, -88, 8, 0); sky([[new THREE.SphereGeometry(1, 28, 20), '#e86ab0', '#ffb8dc', [0, 0, 0], 1, [0, 0, 0], cr]], 2, 5, -120, 5, .4);
+  const far0 = new Float32Array(700 * 3); for (let i = 0; i < 700; i++) { const q = rnd() * 2 * PI, y = rnd() * .95 - .1, d = 270 * sqrt(1 - y * y); far0.set([cos(q) * d, y * 270, sin(q) * d], i * 3); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(far0, 3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({color: '#ffffff', size: 2.6, sizeAttenuation: false, fog: false})));
+  lay(model([[...lump(5, '#5a4a94', '#a898e0'), [0, 0, 0], [1.4, 1, 1.1], [0, 0, 0], cr]]), ring(16, 11, 0, 6.2, 1.3).map((o, i) => ({...o, y: -5 + 4 * sin(i * 2)})));
+},
+};
+kitted('pie', [{x: cake.x, z: cake.z, y: .1, s: 2.3}], glossy); kitted('cake-birthday', [{x: cake.x, z: cake.z, y: .36, s: 1.7}], glossy);
+  kitted('donut-sprinkles', [{x: -1.6, z: -5.4, y: .12, s: 1}, {x: -.9, z: -4.9, y: .12, s: .9, ry: 1}], glossy);
+dressing[world]();
+
 const clouds = scatter(model([[puff(1, .05), '#d9f1f8', '#ffffff', [0, 0, 0], [4, 2.300, 2.500]], [puff(2, .05), '#d9f1f8', '#ffffff', [3.6, -.5, 0], [2.700, 1.6, 2]], [puff(3, .05), '#d9f1f8', '#ffffff', [-3.6, -.6, 0], [2.800, 1.5, 2]]]),
-  new THREE.MeshBasicMaterial({vertexColors: true}), Array.from({length: 11}, (_, i) => ({x: -110 + i * 23, y: between(9, 26), z: -between(95, 140), s: between(1.3, 2.4)})), false);
+  new THREE.MeshBasicMaterial({vertexColors: true}), Array.from({length: world === 'space' ? 1 : 11}, (_, i) => ({x: -110 + i * 23, y: between(9, 26), z: -between(95, 140), s: world === 'space' ? .001 : between(1.3, 2.4)})), false);
 
 /* ---------- fruit ---------- */
 const leaf = (p, r, s = 1) => [sphere(10, 8), '#3fa53a', '#8fdc4f', p, [.12 * s, .04 * s, .26 * s], r];
@@ -364,6 +554,9 @@ const kinds = [
   {name: 'cherries', v: 2, col: '#e0214f', geo: model([[sphere(), '#b80f3a', '#f0406a', [-.25, -.12, 0], .28], [sphere(), '#b80f3a', '#f0406a', [.27, -.16, .06], .28], [cyl(.025, .025, .62, 6), '#5fae3a', '#5fae3a', [-.13, .36, 0], 1, [0, 0, -.4]], [cyl(.025, .025, .64, 6), '#5fae3a', '#5fae3a', [.13, .34, .02], 1, [0, 0, .45]], leaf([.12, .66, 0], [0, 1.4, .3], 1.3)])},
   {name: 'banana', v: 2, col: '#ffdc3a', geo: model([[new THREE.TorusGeometry(.5, .16, 10, 22, 2.2), '#ffd12a', '#ffea70', [0, .3, 0], [1, 1, 1.05], [0, 0, PI + .47]], [sphere(8, 6), '#8a5a2a', '#8a5a2a', [-.45, .1, 0], .13], [sphere(8, 6), '#8a5a2a', '#8a5a2a', [.45, .1, 0], .13]])},
 ];
+const fruits = kinds.slice(); // the players' badges are always fruit
+if (world === 'sweets') [['cupcake', 1, '#ff8fc4'], ['donut-sprinkles', 1, '#ff9ac8'], ['cookie-chocolate', 1, '#b87a4a'], ['cornet', 2, '#ffb0cc'], ['lollypop', 2, '#e08aff']].forEach(([n, v, col], i) => { const own = n === 'cornet' ? cornet : kit[n]; if (!own) return;
+  const g = own.clone(), p = g.attributes.position; g.computeBoundingBox(); const h = g.boundingBox.max.y / 2, flat = g.boundingBox.max.y < .5; g.translate(0, -h, 0); if (flat) g.rotateX(1.1); g.scale(1.1, 1.1, 1.1); kinds[i] = {name: n, v, col, geo: g}; });
 const N = 100, fruit = [], tmp = V();
 const place = (o, away) => { for (let t = 0; t < 60; t++) { const q = Math.random() * 7, d = sqrt(Math.random()) * (R - 1.5); o.x = cos(q) * d; o.z = sin(q) * d; if (free(o.x, o.z, (o.r ? o.r + 2.2 : 1)) && (!away || hypot(o.x - away.x, o.z - away.z) > 12)) break; } };
 kinds.forEach((k, ki) => { k.mesh = new THREE.InstancedMesh(k.geo, glossy, N / kinds.length); k.mesh.castShadow = true; k.mesh.frustumCulled = false; scene.add(k.mesh);
@@ -497,11 +690,11 @@ function photo(geo, mat = glossy, turn = [.32, .45], px = 200) {
 }
 
 /* ---------- players and saving: no typing, just pick a picture ---------- */
-const people = [['Berry', kinds[0].geo], ['Zesty', kinds[1].geo], ['Piney', giants[0].geo], ['Melly', giants[2].geo], ['Punky', giants[4].geo], ['Cherry', kinds[3].geo]];
+const people = [['Berry', fruits[0].geo], ['Zesty', fruits[1].geo], ['Piney', giants[0].geo], ['Melly', giants[2].geo], ['Punky', giants[4].geo], ['Cherry', fruits[3].geo]];
 const store = {who: null, players: {}};
 const fresh = () => ({coins: 0, day: 1, owned: [0], skin: 0, best: 0, n: 0});
 const okay = p => p && typeof p === 'object' ? {coins: max(0, p.coins | 0), day: max(1, p.day | 0), owned: [0, ...(Array.isArray(p.owned) ? p.owned.filter(i => i > 0 && i < skins.length) : [])], skin: clamp(p.skin | 0, 0, skins.length - 1), best: p.best | 0, n: p.n | 0} : null;
-try { const d = JSON.parse(localStorage.getItem('grove-save') || '{}'); store.who = Number.isInteger(d.who) && people[d.who] ? d.who : null; store.loud = d.loud; store.far = d.far; store.dashed = d.dashed === true; for (const i in d.players || {}) if (people[i]) store.players[i] = okay(d.players[i]) || fresh(); } catch {}
+try { const d = JSON.parse(localStorage.getItem('grove-save') || '{}'); store.who = Number.isInteger(d.who) && people[d.who] ? d.who : null; store.loud = d.loud; store.far = d.far; store.world = d.world; store.dashed = d.dashed === true; for (const i in d.players || {}) if (people[i]) store.players[i] = okay(d.players[i]) || fresh(); } catch {}
 const you = () => store.players[store.who ?? 0] ||= fresh();
 function save() { you().n++; try { localStorage.setItem('grove-save', JSON.stringify(store)); } catch {} } // stays on this device, no sign-in
 
@@ -550,13 +743,7 @@ const tummy = new THREE.Mesh(new THREE.ShapeGeometry((() => { const h = new THRE
 const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(0, 0, .5), new THREE.MeshBasicMaterial({color: '#ff4030', transparent: true, opacity: .35, depthWrite: false})); lane.position.y = .14; lane.visible = false; scene.add(lane);
 
 /* ---------- each day looks different ---------- */
-const moods = [
-  {name: 'Sunny day', sky: '#8fdcf0', fog: '#a5e4f2', sun: '#fff0cf', power: 2.7, hemi: 1.25, land: '#dce3cf', leaf: '#ffffff', deep: '#1fa9cf', shallow: '#5fe0dc'},
-  {name: 'Blossom day', sky: '#ffc9dc', fog: '#ffd9e4', sun: '#ffe6dc', power: 2.6, hemi: 1.3, land: '#e2ecd2', leaf: '#ffd6e6', deep: '#5a8fd8', shallow: '#a6d8f4'},
-  {name: 'Golden day', sky: '#ffc27a', fog: '#ffd59a', sun: '#ffc27a', power: 2.9, hemi: 1.05, land: '#f7d79a', leaf: '#ffc488', deep: '#2a8fa8', shallow: '#7fd6c0'},
-  {name: 'Moonlight', sky: '#2d3f8a', fog: '#4058a4', sun: '#b9ccff', power: 1.9, hemi: 1.0, land: '#9db4d8', leaf: '#a9b8ec', deep: '#1c3a86', shallow: '#4f8fd0'},
-];
-const mood = d => { const m = moods[(d - 1) % 4]; scene.background.set(m.sky); scene.fog.color.set(m.fog); sun.color.set(m.sun); sun.intensity = m.power; hemi.intensity = m.hemi; landMat.color.set(m.land); leafy.color.set(m.leaf); sea.material.uniforms.deep.value.set(m.deep); sea.material.uniforms.shallow.value.set(m.shallow); return m; };
+const mood = d => { const m = W0.moods[(d - 1) % 4]; scene.background.set(m.sky); scene.fog.color.set(m.fog); sun.color.set(m.sun); sun.intensity = m.power; hemi.intensity = m.hemi; landMat.color.set(m.land); leafy.color.set(m.leaf); sea.material.uniforms.deep.value.set(m.deep); sea.material.uniforms.shallow.value.set(m.shallow); return m; };
 
 /* ---------- sound ---------- */
 let audio, loud = store.loud !== false;
@@ -595,7 +782,7 @@ function hatch(k) { // a rival arrives, sized around the player so there is alwa
 }
 const pack = (o, on) => { o.tube.visible = on; if (o.head) o.head.visible = on; };
 function hush() { rivals.forEach(k => { k.gone = 9; pack(k, false); }); bug.on = bug.g.visible = lane.visible = false; boosts.forEach(b => { b.mesh.visible = false; b.back = 4 + Math.random() * 5; }); S.magnet = S.zoom = S.safe = S.gone = 0; $('boosts').replaceChildren(); }
-const only = id => { for (const e of ['title', 'who', 'store', 'rest', 'won']) $(e).hidden = e !== id; };
+const only = id => { for (const e of ['title', 'who', 'store', 'atlas', 'rest', 'won']) $(e).hidden = e !== id; };
 const tidy = () => { for (const f of [...fruit, ...giants]) for (let t = 0; t < 40 && f.z > (f.r ? -2 : 6) && abs(f.x) < 17; t++) place(f, {x: 0, z: 0}); };
 function start() {
   hush(); const m = mood(you().day); S.mode = 'play'; S.paused = false; S.level = S.shown = 1; S.time = ROUND; S.earned = 0; dash.full = 1; S.lay(0, 5, 0); swoop = 0; S.safe = 3; only(''); $('hud').hidden = $('zoom').hidden = $('dash').hidden = $('clock').hidden = false; $('hearts').hidden = true; clockFace();
@@ -645,6 +832,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) rest(
 const quiet = () => { $('snd').setAttribute('aria-pressed', loud); $('wave').style.display = loud ? '' : 'none'; };
 $('play').onclick = $('next').onclick = () => { wake(); note(440, 0, .2, 'triangle'); start(); }; $('home').onclick = $('home2').onclick = goHome; $('go').onclick = () => rest(false); $('stop').onclick = () => rest(true);
 $('shop').onclick = () => { wake(); menu(); only('store'); }; $('shut').onclick = () => only('title'); $('me').onclick = () => { wake(); menu(); only('who'); };
+const visit = id => { if (id === world) return only('title'); store.world = id; save(); only(''); document.body.style.background = worlds[id].moods[0].sky; $('c').style.display = 'none'; $('tags').hidden = true; $('travel').textContent = 'Off to ' + (id === 'space' || id === 'snow' ? '' : 'the ') + worlds[id].name + '!'; $('travel').hidden = false; setTimeout(() => location.reload(), 350); };
+$('lands').replaceChildren(...Object.entries(worlds).map(([id, w], i) => pick(`worlds/${id}.jpg`, w.name, null, () => { note(520 + i * 60); visit(id); }, id === world)));
+$('trip').onclick = () => { wake(); only('atlas'); }; $('shut2').onclick = () => only('title');
 $('snd').onclick = () => { loud = !loud; store.loud = loud; wake(); quiet(); save(); note(600); };
 
 const zooms = [.76, .87, 1, 1.15, 1.32]; // how far back the camera sits: the player's choice, remembered with the save
@@ -815,8 +1005,8 @@ if (/^https?:$/.test(location.protocol) && self === top && 'serviceWorker' in na
 $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); save(); setTimeout(() => location.reload(), 400); });
 eye.set(6, 6, 18); step(.016); eye.copy(eye2); look.copy(look2);
 const shine = m => { if (m.isMeshStandardMaterial) { m.envMap = studio; m.envMapIntensity = .55; m.needsUpdate = true; } }; scene.traverse(o => o.material && shine(o.material)); skins.forEach(s => shine(s.mat));
-$('play').disabled = $('shop').disabled = false; $('play').textContent = 'Play'; requestAnimationFrame(frame);
-window.grove = {dash, gear: () => gear, shift, photo: px => photo(face(skins[0], 'sprout'), glossy, [.3, .4], px), S, fruit, giants, rivals, bug, boosts, coins, store, start, step, renderer};
+$('play').disabled = $('shop').disabled = $('trip').disabled = false; $('play').textContent = 'Play'; requestAnimationFrame(frame);
+window.grove = {dash, world, camp, patch, mood, gear: () => gear, shift, photo: px => photo(face(skins[0], 'sprout'), glossy, [.3, .4], px), S, fruit, giants, rivals, bug, boosts, coins, store, start, step, renderer};
 }
 </script>
 <script>
