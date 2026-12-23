@@ -49,6 +49,7 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
 #hearts{gap:4px}#hearts svg{width:34px;height:34px;fill:#ff4f6d;stroke:var(--ink);stroke-width:2.500}#hearts svg.gone{fill:#d9cbb8}
 #boosts{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(86px + env(safe-area-inset-top));display:grid;gap:10px;pointer-events:none}
 #boosts div{width:66px;height:66px;border-radius:50%;padding:7px;background:conic-gradient(var(--sun) var(--left),var(--ink) 0)}#boosts img{width:52px;height:52px;border-radius:50%;background:var(--cream);display:block}
+#zoom{position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(92px + env(safe-area-inset-top));display:grid;gap:10px}#zoom button:disabled{opacity:.45}
 #shout{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:400 clamp(40px,8vw,84px)/1 var(--say);color:var(--sun);paint-order:stroke;-webkit-text-stroke:12px var(--ink);text-align:center;pointer-events:none;width:94vw}
 #hint{position:absolute;left:50%;bottom:calc(8vh + env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none;font-size:24px;width:max-content;max-width:94vw;white-space:normal;justify-content:center;text-align:center}
 #hint b{font-weight:400;color:#fff;paint-order:stroke;-webkit-text-stroke:6px var(--ink);font-size:30px}#hint .yes{color:#b6f05a}#hint .no{color:#ff8a7a}
@@ -62,7 +63,7 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
 #oops{position:absolute;inset:auto 20px 20px;background:var(--cream);padding:18px;border-radius:18px}
 @media(orientation:portrait){#title{justify-content:space-between;align-items:center;text-align:center}h1{font-size:clamp(60px,17vw,150px);margin-bottom:auto}#title .row{justify-content:center}#skins{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-height:480px){h1{font-size:54px}#title{gap:10px}.big{font-size:24px;padding:11px 30px}.card{padding:14px 18px;gap:12px}.pick img{max-width:70px}.grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.pick{font-size:17px}#won>div>img{width:90px;height:90px}}
-@media(max-width:480px){.pill{font-size:19px;padding:4px 10px 5px}.pill img{width:24px;height:24px}#clock{font-size:25px;padding:4px 12px 6px}.sq{width:46px;height:46px}#hud{padding-left:10px;padding-right:10px;gap:6px}#hud>div{gap:6px}.card{padding:18px 14px 22px}.pick{font-size:18px}.big{padding:15px 30px 17px;font-size:27px}#hint{font-size:19px;width:94vw}#hearts svg{width:26px}#boosts{top:calc(118px + env(safe-area-inset-top))}}
+@media(max-width:480px){.pill{font-size:19px;padding:4px 10px 5px}.pill img{width:24px;height:24px}#clock{font-size:25px;padding:4px 12px 6px}.sq{width:46px;height:46px}#hud{padding-left:10px;padding-right:10px;gap:6px}#hud>div{gap:6px}.card{padding:18px 14px 22px}.pick{font-size:18px}.big{padding:15px 30px 17px;font-size:27px}#hint{font-size:19px;width:94vw}#hearts svg{width:26px}#boosts{top:calc(118px + env(safe-area-inset-top))}#zoom{right:10px;top:calc(72px + env(safe-area-inset-top))}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -75,6 +76,10 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
   <div><div class="pill" id="clock" role="timer">2:00</div><div class="pill" id="hearts" role="img" hidden></div></div>
   <div><button class="sq" id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 28 28"><path d="M4 11v6h5l6 5V6l-6 5z" fill="#4a1f3d"/><path id="wave" d="M19 10c2 2.500 2 5.500 0 8M22.500 7c3.500 4 3.500 10 0 14"/></svg></button>
   <button class="sq" id="stop" aria-label="Pause"><svg viewBox="0 0 28 28"><path d="M10 6v16M18 6v16" stroke-width="5"/></svg></button></div>
+</div>
+<div id="zoom" hidden>
+  <button class="sq" id="closer" aria-label="Zoom in"><svg viewBox="0 0 28 28"><path d="M14 5v18M5 14h18" stroke-width="5"/></svg></button>
+  <button class="sq" id="wider" aria-label="Zoom out"><svg viewBox="0 0 28 28"><path d="M5 14h18" stroke-width="5"/></svg></button>
 </div>
 <div id="boosts"></div>
 <div id="shout" role="status"></div>
@@ -493,7 +498,7 @@ const people = [['Berry', kinds[0].geo], ['Zesty', kinds[1].geo], ['Piney', gian
 const store = {who: null, players: {}};
 const fresh = () => ({coins: 0, day: 1, owned: [0], skin: 0, best: 0, n: 0});
 const okay = p => p && typeof p === 'object' ? {coins: max(0, p.coins | 0), day: max(1, p.day | 0), owned: [0, ...(Array.isArray(p.owned) ? p.owned.filter(i => i > 0 && i < skins.length) : [])], skin: clamp(p.skin | 0, 0, skins.length - 1), best: p.best | 0, n: p.n | 0} : null;
-try { const d = JSON.parse(localStorage.getItem('grove-save') || '{}'); store.who = Number.isInteger(d.who) && people[d.who] ? d.who : null; store.loud = d.loud; for (const i in d.players || {}) if (people[i]) store.players[i] = okay(d.players[i]) || fresh(); } catch {}
+try { const d = JSON.parse(localStorage.getItem('grove-save') || '{}'); store.who = Number.isInteger(d.who) && people[d.who] ? d.who : null; store.loud = d.loud; store.far = d.far; for (const i in d.players || {}) if (people[i]) store.players[i] = okay(d.players[i]) || fresh(); } catch {}
 const you = () => store.players[store.who ?? 0] ||= fresh();
 function save() { you().n++; try { localStorage.setItem('grove-save', JSON.stringify(store)); } catch {} } // stays on this device, no sign-in
 
@@ -590,11 +595,11 @@ function hush() { rivals.forEach(k => { k.gone = 9; pack(k, false); }); bug.on =
 const only = id => { for (const e of ['title', 'who', 'store', 'rest', 'won']) $(e).hidden = e !== id; };
 const tidy = () => { for (const f of [...fruit, ...giants]) for (let t = 0; t < 40 && f.z > (f.r ? -2 : 6) && abs(f.x) < 17; t++) place(f, {x: 0, z: 0}); };
 function start() {
-  hush(); const m = mood(you().day); S.mode = 'play'; S.paused = false; S.level = S.shown = 1; S.time = ROUND; S.earned = 0; S.lay(0, 5, 0); swoop = 0; S.safe = 3; only(''); $('hud').hidden = $('clock').hidden = false; $('hearts').hidden = true; clockFace();
+  hush(); const m = mood(you().day); S.mode = 'play'; S.paused = false; S.level = S.shown = 1; S.time = ROUND; S.earned = 0; S.lay(0, 5, 0); swoop = 0; S.safe = 3; only(''); $('hud').hidden = $('zoom').hidden = $('clock').hidden = false; $('hearts').hidden = true; clockFace();
   say('lv', 'Level 1'); say('purse', you().coins); rivals.forEach(hatch); coins.forEach(c => { place(c, S); c.back = 0; c.grow = 0; }); giants.forEach(g => { g.back = 0; g.grow = 0; place(g, S); });
   shout('Day ' + you().day, 2.2); hint(you().day < 3 ? [['Eat'], ['green', 'yes'], ['Run from'], ['red!', 'no']] : [['Drag to steer']], 6);
 }
-function goHome() { if (store.who !== null) save(); hush(); mood(you().day); S.mode = 'title'; S.paused = false; S.level = S.shown = 26; S.tube.visible = head.visible = tail.visible = true; curl(); tidy(); swoop = 0; coins.forEach(c => c.back = 1e9); $('hud').hidden = $('hint').hidden = true; say('shout', ''); dropStick(); wear(you().skin); menu(); only('title'); }
+function goHome() { if (store.who !== null) save(); hush(); mood(you().day); S.mode = 'title'; S.paused = false; S.level = S.shown = 26; S.tube.visible = head.visible = tail.visible = true; curl(); tidy(); swoop = 0; coins.forEach(c => c.back = 1e9); $('hud').hidden = $('zoom').hidden = $('hint').hidden = true; say('shout', ''); dropStick(); wear(you().skin); menu(); only('title'); }
 const rest = on => { if (S.mode === 'play' || S.mode === 'boss') { S.paused = on; only(on ? 'rest' : ''); dropStick(); if (on) save(); } };
 
 /* ---------- menus ---------- */
@@ -625,6 +630,13 @@ const quiet = () => { $('snd').setAttribute('aria-pressed', loud); $('wave').sty
 $('play').onclick = $('next').onclick = () => { wake(); note(440, 0, .2, 'triangle'); start(); }; $('home').onclick = $('home2').onclick = goHome; $('go').onclick = () => rest(false); $('stop').onclick = () => rest(true);
 $('shop').onclick = () => { wake(); menu(); only('store'); }; $('shut').onclick = () => only('title'); $('me').onclick = () => { wake(); menu(); only('who'); };
 $('snd').onclick = () => { loud = !loud; store.loud = loud; wake(); quiet(); save(); note(600); };
+
+const zooms = [.76, .87, 1, 1.15, 1.32]; // how far back the camera sits: the player's choice, remembered with the save
+let far = Number.isInteger(store.far) && zooms[store.far] ? store.far : 2;
+const zoomTo = n => { if (!zooms[n]) return; far = store.far = n; $('closer').disabled = !n; $('wider').disabled = n === zooms.length - 1; }; zoomTo(far);
+const zoomBy = n => { wake(); if (zooms[far + n]) { zoomTo(far + n); note(520 - n * 90, 0, .09); save(); } };
+$('closer').onclick = () => zoomBy(-1); $('wider').onclick = () => zoomBy(1);
+addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') zoomBy(-1); if (e.key === '-') zoomBy(1); });
 
 /* ---------- moving about ---------- */
 const swing = (a, b) => atan2(sin(b - a), cos(b - a));
@@ -676,7 +688,7 @@ function bossStep(dt) {
   b.g.position.set(b.x, y, b.z); b.g.rotation.y = b.dir; b.g.scale.setScalar(sz); flip.rotation.z = over * PI + (over > .9 ? sin(b.t * 6) * .1 : 0); flip.position.y = over * 2.8 + (b.state === 'aim' ? abs(sin(b.t * 9)) * .15 : 0); tummy.visible = over > .5; tummy.scale.setScalar(1.05 + .2 * sin(S.t * 8));
   legs.forEach(l => { l.o.rotation.x = sin(b.t * pace + l.k * 2) * .5; });
 }
-function win() { keep(); const p = you(), prize = 15 + min(p.day, 10) * 3; p.coins += prize; S.earned += prize; p.best = max(p.best, S.level); p.day++; save(); S.mode = 'won'; dropStick(); $('hud').hidden = $('hint').hidden = true; $('boosts').replaceChildren(); say('sum', 'You got to level ' + S.level); say('prize', S.earned); only('won'); }
+function win() { keep(); const p = you(), prize = 15 + min(p.day, 10) * 3; p.coins += prize; S.earned += prize; p.best = max(p.best, S.level); p.day++; save(); S.mode = 'won'; dropStick(); $('hud').hidden = $('zoom').hidden = $('hint').hidden = true; $('boosts').replaceChildren(); say('sum', 'You got to level ' + S.level); say('prize', S.earned); only('won'); }
 
 /* ---------- one tick ---------- */
 function step(dt) {
@@ -743,7 +755,7 @@ const eye = V(0, 6, 16), look = V(), eye2 = V(), look2 = V(); let extra = 0, sta
 function view(dt) {
   const wide = camera.aspect > 1;
   if (S.mode === 'title') { const a = .34 + (calm ? 0 : sin(S.t * .22) * .12), d = wide ? 14.5 : 21; reach(24); eye2.set(S.x + sin(a) * d, wide ? 7 : 10.5, S.z + cos(a) * d); look2.set(S.x - (wide ? 3.1 : 0), wide ? 1.6 : .9, S.z - .5); }
-  else { extra = lerp(extra, S.mode === 'boss' ? 7 : 0, 1 - exp(-dt * 2)); const d = (22.5 + length(S.shown) * .9 + extra) * (wide ? 1 : 1.18); /* pull back as the snake grows */ reach(max(24, d * .85)); eye2.set(S.x, d * .83, S.z + d * .56); look2.set(S.x + sin(S.dir) * 1.2, .4, S.z + cos(S.dir) * 1.2 - .4); }
+  else { extra = lerp(extra, S.mode === 'boss' ? 7 : 0, 1 - exp(-dt * 2)); const d = (24 + length(S.shown) * .96 + extra) * (wide ? 1 : 1.18) * zooms[far]; /* pull back as the snake grows */ reach(max(24, d * .85)); eye2.set(S.x, d * .83, S.z + d * .56); look2.set(S.x + sin(S.dir) * 1.2, .4, S.z + cos(S.dir) * 1.2 - .4); }
   swoop = min(1, swoop + dt * .7); const k = 1 - exp(-dt * lerp(1.5, 7, swoop)); eye.lerp(eye2, k); look.lerp(look2, k); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
   pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv);
   if (stale || hypot(eye.x - thinned.x, eye.y - thinned.y, eye.z - thinned.z) + look.distanceTo(thinnedLook) > 1.2) { stale = false; thinned.copy(eye); thinnedLook.copy(look); thin(); }
