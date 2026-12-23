@@ -1,5 +1,5 @@
 // keeps a copy of the game on the device so it opens without the internet
-const NAME = 'wriggle-grove-fdfe80c2', FILES = ["./", "props.json", "lib/three.module.js", "lib/three.core.js", "fonts/fonts.css", "manifest.json", "icon-180.png", "icon-192.png", "fonts/f0.woff2", "fonts/f1.woff2", "fonts/f2.woff2"];
+const NAME = 'wriggle-grove-a948ca8d', FILES = ["./", "props.json", "lib/three.module.js", "lib/three.core.js", "fonts/fonts.css", "manifest.json", "icon-180.png", "icon-192.png", "fonts/f0.woff2", "fonts/f1.woff2", "fonts/f2.woff2"];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(n => n.startsWith('wriggle-grove-') && n !== NAME);

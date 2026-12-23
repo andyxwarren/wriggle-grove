@@ -50,6 +50,8 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
 #boosts{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(86px + env(safe-area-inset-top));display:grid;gap:10px;pointer-events:none}
 #boosts div{width:66px;height:66px;border-radius:50%;padding:7px;background:conic-gradient(var(--sun) var(--left),var(--ink) 0)}#boosts img{width:52px;height:52px;border-radius:50%;background:var(--cream);display:block}
 #zoom{position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(92px + env(safe-area-inset-top));display:grid;gap:10px}#zoom button:disabled{opacity:.45}
+#dash{position:absolute;right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;padding:8px;background:conic-gradient(var(--sun) calc(var(--full,1)*100%),var(--ink) 0);touch-action:none}
+#dash svg{width:76px;height:76px;border-radius:50%;background:var(--cream);display:block;padding:12px;fill:var(--coral);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}#dash.low svg{fill:#d9cbb8}#dash.on{transform:scale(1.12)}
 #shout{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:400 clamp(40px,8vw,84px)/1 var(--say);color:var(--sun);paint-order:stroke;-webkit-text-stroke:12px var(--ink);text-align:center;pointer-events:none;width:94vw}
 #hint{position:absolute;left:50%;bottom:calc(8vh + env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none;font-size:24px;width:max-content;max-width:94vw;white-space:normal;justify-content:center;text-align:center}
 #hint b{font-weight:400;color:#fff;paint-order:stroke;-webkit-text-stroke:6px var(--ink);font-size:30px}#hint .yes{color:#b6f05a}#hint .no{color:#ff8a7a}
@@ -63,7 +65,7 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
 #oops{position:absolute;inset:auto 20px 20px;background:var(--cream);padding:18px;border-radius:18px}
 @media(orientation:portrait){#title{justify-content:space-between;align-items:center;text-align:center}h1{font-size:clamp(60px,17vw,150px);margin-bottom:auto}#title .row{justify-content:center}#skins{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-height:480px){h1{font-size:54px}#title{gap:10px}.big{font-size:24px;padding:11px 30px}.card{padding:14px 18px;gap:12px}.pick img{max-width:70px}.grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.pick{font-size:17px}#won>div>img{width:90px;height:90px}}
-@media(max-width:480px){.pill{font-size:19px;padding:4px 10px 5px}.pill img{width:24px;height:24px}#clock{font-size:25px;padding:4px 12px 6px}.sq{width:46px;height:46px}#hud{padding-left:10px;padding-right:10px;gap:6px}#hud>div{gap:6px}.card{padding:18px 14px 22px}.pick{font-size:18px}.big{padding:15px 30px 17px;font-size:27px}#hint{font-size:19px;width:94vw}#hearts svg{width:26px}#boosts{top:calc(118px + env(safe-area-inset-top))}#zoom{right:10px;top:calc(72px + env(safe-area-inset-top))}}
+@media(max-width:480px){#dash{width:78px;height:78px;padding:7px}#dash svg{width:64px;height:64px;padding:10px}.pill{font-size:19px;padding:4px 10px 5px}.pill img{width:24px;height:24px}#clock{font-size:25px;padding:4px 12px 6px}.sq{width:46px;height:46px}#hud{padding-left:10px;padding-right:10px;gap:6px}#hud>div{gap:6px}.card{padding:18px 14px 22px}.pick{font-size:18px}.big{padding:15px 30px 17px;font-size:27px}#hint{font-size:19px;width:94vw;bottom:calc(116px + env(safe-area-inset-bottom))}#hearts svg{width:26px}#boosts{top:calc(118px + env(safe-area-inset-top))}#zoom{right:10px;top:calc(72px + env(safe-area-inset-top))}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -81,6 +83,7 @@ h2{font:400 clamp(32px,5.500vw,50px)/1.05 var(--say)}
   <button class="sq" id="closer" aria-label="Zoom in"><svg viewBox="0 0 28 28"><path d="M14 5v18M5 14h18" stroke-width="5"/></svg></button>
   <button class="sq" id="wider" aria-label="Zoom out"><svg viewBox="0 0 28 28"><path d="M5 14h18" stroke-width="5"/></svg></button>
 </div>
+<button id="dash" aria-label="Speed boost" hidden><svg viewBox="0 0 24 24"><path d="M14 2 5 13.5h6L9.5 22 19 10h-6z"/></svg></button>
 <div id="boosts"></div>
 <div id="shout" role="status"></div>
 <div id="hint" class="pill" hidden></div>
@@ -498,7 +501,7 @@ const people = [['Berry', kinds[0].geo], ['Zesty', kinds[1].geo], ['Piney', gian
 const store = {who: null, players: {}};
 const fresh = () => ({coins: 0, day: 1, owned: [0], skin: 0, best: 0, n: 0});
 const okay = p => p && typeof p === 'object' ? {coins: max(0, p.coins | 0), day: max(1, p.day | 0), owned: [0, ...(Array.isArray(p.owned) ? p.owned.filter(i => i > 0 && i < skins.length) : [])], skin: clamp(p.skin | 0, 0, skins.length - 1), best: p.best | 0, n: p.n | 0} : null;
-try { const d = JSON.parse(localStorage.getItem('grove-save') || '{}'); store.who = Number.isInteger(d.who) && people[d.who] ? d.who : null; store.loud = d.loud; store.far = d.far; for (const i in d.players || {}) if (people[i]) store.players[i] = okay(d.players[i]) || fresh(); } catch {}
+try { const d = JSON.parse(localStorage.getItem('grove-save') || '{}'); store.who = Number.isInteger(d.who) && people[d.who] ? d.who : null; store.loud = d.loud; store.far = d.far; store.dashed = d.dashed === true; for (const i in d.players || {}) if (people[i]) store.players[i] = okay(d.players[i]) || fresh(); } catch {}
 const you = () => store.players[store.who ?? 0] ||= fresh();
 function save() { you().n++; try { localStorage.setItem('grove-save', JSON.stringify(store)); } catch {} } // stays on this device, no sign-in
 
@@ -595,11 +598,11 @@ function hush() { rivals.forEach(k => { k.gone = 9; pack(k, false); }); bug.on =
 const only = id => { for (const e of ['title', 'who', 'store', 'rest', 'won']) $(e).hidden = e !== id; };
 const tidy = () => { for (const f of [...fruit, ...giants]) for (let t = 0; t < 40 && f.z > (f.r ? -2 : 6) && abs(f.x) < 17; t++) place(f, {x: 0, z: 0}); };
 function start() {
-  hush(); const m = mood(you().day); S.mode = 'play'; S.paused = false; S.level = S.shown = 1; S.time = ROUND; S.earned = 0; S.lay(0, 5, 0); swoop = 0; S.safe = 3; only(''); $('hud').hidden = $('zoom').hidden = $('clock').hidden = false; $('hearts').hidden = true; clockFace();
+  hush(); const m = mood(you().day); S.mode = 'play'; S.paused = false; S.level = S.shown = 1; S.time = ROUND; S.earned = 0; dash.full = 1; S.lay(0, 5, 0); swoop = 0; S.safe = 3; only(''); $('hud').hidden = $('zoom').hidden = $('dash').hidden = $('clock').hidden = false; $('hearts').hidden = true; clockFace();
   say('lv', 'Level 1'); say('purse', you().coins); rivals.forEach(hatch); coins.forEach(c => { place(c, S); c.back = 0; c.grow = 0; }); giants.forEach(g => { g.back = 0; g.grow = 0; place(g, S); });
   shout('Day ' + you().day, 2.2); hint(you().day < 3 ? [['Eat'], ['green', 'yes'], ['Run from'], ['red!', 'no']] : [['Drag to steer']], 6);
 }
-function goHome() { if (store.who !== null) save(); hush(); mood(you().day); S.mode = 'title'; S.paused = false; S.level = S.shown = 26; S.tube.visible = head.visible = tail.visible = true; curl(); tidy(); swoop = 0; coins.forEach(c => c.back = 1e9); $('hud').hidden = $('zoom').hidden = $('hint').hidden = true; say('shout', ''); dropStick(); wear(you().skin); menu(); only('title'); }
+function goHome() { if (store.who !== null) save(); hush(); mood(you().day); S.mode = 'title'; S.paused = false; S.level = S.shown = 26; S.tube.visible = head.visible = tail.visible = true; curl(); tidy(); swoop = 0; coins.forEach(c => c.back = 1e9); $('hud').hidden = $('zoom').hidden = $('dash').hidden = $('hint').hidden = true; say('shout', ''); dropStick(); wear(you().skin); menu(); only('title'); }
 const rest = on => { if (S.mode === 'play' || S.mode === 'boss') { S.paused = on; only(on ? 'rest' : ''); dropStick(); if (on) save(); } };
 
 /* ---------- menus ---------- */
@@ -618,13 +621,26 @@ function menu() {
 /* ---------- controls ---------- */
 const keys = {}, stick = {id: null, x: 0, y: 0};
 const dropStick = () => { stick.id = null; $('stick').hidden = $('knob').hidden = true; };
-$('c').addEventListener('pointerdown', e => { if (S.mode === 'title' || S.paused || stick.id !== null) return; wake(); Object.assign(stick, {id: e.pointerId, x: e.clientX, y: e.clientY}); try { $('c').setPointerCapture(e.pointerId); } catch {} drag(e); $('stick').hidden = $('knob').hidden = false; });
+// Speed boost: hold a second finger anywhere (or the round button, or the space bar). The first finger keeps steering.
+const dash = {id: null, on: false, full: 1, spent: false}, DASH = 2, REST = 4; // seconds of boost, seconds to refill
+const push2 = e => { if (dash.id !== null || S.paused) return; wake(); dash.id = e.pointerId; };
+$('dash').addEventListener('pointerdown', e => { e.preventDefault(); push2(e); });
+const lift = e => { if (e.pointerId === dash.id) dash.id = null; }; for (const n of ['pointerup', 'pointercancel']) addEventListener(n, lift);
+function dashing(dt, able) {
+  const held = dash.id !== null || !!keys[' ']; if (!held) dash.spent = false;
+  const was = dash.on; dash.on = able && held && !dash.spent && (was || dash.full > .2);
+  if (dash.on) { dash.full -= dt / DASH; if (dash.full <= 0) { dash.full = 0; dash.on = false; dash.spent = true; } } else dash.full = min(1, dash.full + dt / REST);
+  if (dash.on && !was) { note(300, 0, .22, 'triangle', .16); note(520, .06, .2, 'triangle', .1); swayV -= 6; if (!store.dashed) { store.dashed = true; save(); } }
+  if (dash.on && Math.random() < dt * 26) { const r = radius(S.shown); burst(S.x - sin(S.dir) * r * 1.5, .5, S.z - cos(S.dir) * r * 1.5, '#ffffff', 1, 2); }
+  const b = $('dash'); b.style.setProperty('--full', dash.full.toFixed(2)); b.classList.toggle('on', dash.on); b.classList.toggle('low', !dash.on && dash.full <= .2);
+}
+$('c').addEventListener('pointerdown', e => { if (S.mode === 'title' || S.paused) return; if (stick.id !== null) { try { $('c').setPointerCapture(e.pointerId); } catch {} return push2(e); } wake(); Object.assign(stick, {id: e.pointerId, x: e.clientX, y: e.clientY}); try { $('c').setPointerCapture(e.pointerId); } catch {} drag(e); $('stick').hidden = $('knob').hidden = false; });
 const drag = e => { if (e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y, l = hypot(dx, dy); if (l > 9) S.want = atan2(dx, dy); if (l > 62) { stick.x += dx * (1 - 62 / l); stick.y += dy * (1 - 62 / l); }
   $('stick').style.transform = `translate(${stick.x - 62}px,${stick.y - 62}px)`; $('knob').style.transform = `translate(${e.clientX - 28}px,${e.clientY - 28}px)`; };
 $('c').addEventListener('pointermove', drag); for (const n of ['pointerup', 'pointercancel']) $('c').addEventListener(n, e => e.pointerId === stick.id && dropStick());
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!e.target.closest?.('.card')) e.preventDefault(); }, {passive: false});
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; if (/^Arrow/.test(e.key)) e.preventDefault(); if (e.key === 'Escape') rest(!S.paused); }); addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; if (/^Arrow/.test(e.key) || e.key === ' ' && !S.paused && (S.mode === 'play' || S.mode === 'boss')) e.preventDefault(); if (e.key === 'Escape') rest(!S.paused); }); addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) rest(true); });
 const quiet = () => { $('snd').setAttribute('aria-pressed', loud); $('wave').style.display = loud ? '' : 'none'; };
 $('play').onclick = $('next').onclick = () => { wake(); note(440, 0, .2, 'triangle'); start(); }; $('home').onclick = $('home2').onclick = goHome; $('go').onclick = () => rest(false); $('stop').onclick = () => rest(true);
@@ -688,18 +704,19 @@ function bossStep(dt) {
   b.g.position.set(b.x, y, b.z); b.g.rotation.y = b.dir; b.g.scale.setScalar(sz); flip.rotation.z = over * PI + (over > .9 ? sin(b.t * 6) * .1 : 0); flip.position.y = over * 2.8 + (b.state === 'aim' ? abs(sin(b.t * 9)) * .15 : 0); tummy.visible = over > .5; tummy.scale.setScalar(1.05 + .2 * sin(S.t * 8));
   legs.forEach(l => { l.o.rotation.x = sin(b.t * pace + l.k * 2) * .5; });
 }
-function win() { keep(); const p = you(), prize = 15 + min(p.day, 10) * 3; p.coins += prize; S.earned += prize; p.best = max(p.best, S.level); p.day++; save(); S.mode = 'won'; dropStick(); $('hud').hidden = $('zoom').hidden = $('hint').hidden = true; $('boosts').replaceChildren(); say('sum', 'You got to level ' + S.level); say('prize', S.earned); only('won'); }
+function win() { keep(); const p = you(), prize = 15 + min(p.day, 10) * 3; p.coins += prize; S.earned += prize; p.best = max(p.best, S.level); p.day++; save(); S.mode = 'won'; dropStick(); $('hud').hidden = $('zoom').hidden = $('dash').hidden = $('hint').hidden = true; $('boosts').replaceChildren(); say('sum', 'You got to level ' + S.level); say('prize', S.earned); only('won'); }
 
 /* ---------- one tick ---------- */
 function step(dt) {
   S.t += dt; clock.value = S.t; const live = S.mode === 'play' || S.mode === 'boss', playing = live || S.mode === 'won', here = live && !S.gone, r = radius(S.shown);
   S.shown = lerp(S.shown, S.level, 1 - exp(-dt * 4)); S.safe = max(0, S.safe - dt);
   if (shoutT > 0 && (shoutT -= dt) <= 0) say('shout', ''); if (hintT > 0 && (hintT -= dt) <= 0) $('hint').hidden = true;
-  if (S.mode === 'play') { const was = Math.ceil(S.time); S.time -= dt; if (Math.ceil(S.time) !== was) { clockFace(); if (S.time < 5 && S.time > 0) note(660, 0, .07, 'square', .05); } if (S.time <= 0) bossTime(); }
+  if (S.mode === 'play') { const was = Math.ceil(S.time); S.time -= dt; if (!store.dashed && was === ROUND - 9 && Math.ceil(S.time) < was) hint(matchMedia('(pointer: coarse)').matches ? [['Hold a'], ['second finger', 'yes'], ['down to speed up!']] : [['Hold'], ['space', 'yes'], ['to speed up!']], 6); if (Math.ceil(S.time) !== was) { clockFace(); if (S.time < 5 && S.time > 0) note(660, 0, .07, 'square', .05); } if (S.time <= 0) bossTime(); }
   if (S.gone && (S.gone -= dt) <= 0) { S.gone = 0; S.level = S.shown = max(1, Math.floor(S.level * .75)); const p = spotFor(S.mode === 'boss' ? [bug] : rivals.filter(k => !k.gone && k.level > S.level), 14); S.lay(p.x, p.z, atan2(-p.x, -p.z)); S.safe = 3.5; S.tube.visible = head.visible = tail.visible = true; say('lv', 'Level ' + S.level); }
+  if (live) dashing(dt, here);
   if (here) {
     const kx = (keys.arrowright || keys.d || 0) - (keys.arrowleft || keys.a || 0), kz = (keys.arrowdown || keys.s || 0) - (keys.arrowup || keys.w || 0); if (kx || kz) S.want = atan2(kx, kz);
-    S.magnet = max(0, S.magnet - dt); S.zoom = max(0, S.zoom - dt); travel(S, (8.2 + r) * (S.zoom ? 1.5 : 1), 6.2 / sqrt(r / .68) * (S.zoom ? 1.3 : 1), dt);
+    S.magnet = max(0, S.magnet - dt); S.zoom = max(0, S.zoom - dt); const rush = (S.zoom ? 1.5 : 1) * (dash.on ? S.zoom ? 1.2 : 1.55 : 1); travel(S, (8.2 + r) * rush, 6.2 / sqrt(r / .68) * (rush > 1 ? 1.3 : 1), dt);
   }
   // rivals
   for (const k of rivals) {
@@ -799,11 +816,11 @@ $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); save(); s
 eye.set(6, 6, 18); step(.016); eye.copy(eye2); look.copy(look2);
 const shine = m => { if (m.isMeshStandardMaterial) { m.envMap = studio; m.envMapIntensity = .55; m.needsUpdate = true; } }; scene.traverse(o => o.material && shine(o.material)); skins.forEach(s => shine(s.mat));
 $('play').disabled = $('shop').disabled = false; $('play').textContent = 'Play'; requestAnimationFrame(frame);
-window.grove = {gear: () => gear, shift, photo: px => photo(face(skins[0], 'sprout'), glossy, [.3, .4], px), S, fruit, giants, rivals, bug, boosts, coins, store, start, step, renderer};
+window.grove = {dash, gear: () => gear, shift, photo: px => photo(face(skins[0], 'sprout'), glossy, [.3, .4], px), S, fruit, giants, rivals, bug, boosts, coins, store, start, step, renderer};
 }
 </script>
 <script>
-addEventListener('error', () => { const b = document.getElementById('play'); if (b.disabled && !document.getElementById('oops')) { const p = document.createElement('p'); p.id = 'oops'; p.textContent = 'The 3D picture could not start. Reload the page, or try another browser.'; document.body.append(p); } }, true);
+addEventListener('error', e => { if (e.target !== window && e.target.tagName !== 'SCRIPT') return; const b = document.getElementById('play'); if (b.disabled && !document.getElementById('oops')) { const p = document.createElement('p'); p.id = 'oops'; p.textContent = 'The 3D picture could not start. Reload the page, or try another browser.'; document.body.append(p); } }, true);
 </script>
 </body>
 </html>
