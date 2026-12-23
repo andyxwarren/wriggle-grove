@@ -1,0 +1,3 @@
+props.json holds models from Nature Kit 2.1 and Food Kit 2.0 by Kenney (www.kenney.nl), recoloured.
+Licence: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+Downloaded from opengameart.org, 23 December 2026.

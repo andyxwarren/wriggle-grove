@@ -1,0 +1,21 @@
+{
+ "name": "Wriggle Grove",
+ "short_name": "Wriggle Grove",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "background_color": "#7fd8ea",
+ "theme_color": "#7fd8ea",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
